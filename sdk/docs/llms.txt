@@ -1,0 +1,24 @@
+# VEIL SDK
+
+> VEIL is a Rust SDK for browser agents. A model chooses a field from a filtered view of the page. The worker verifies the destination and releases a registered private value into the authorized field.
+
+Use Rust for browser orchestration, vaults, and provider adapters. The C ABI and Python wrapper expose the privacy core for projection, classification, grants, and cohort checks. The application defines its sensitive fields and formats. An unrecognized private value can still appear in admitted text.
+
+## Start here
+
+- [Overview](https://copyleftdev.github.io/veil-sdk/): What the worker and model each receive.
+- [Quickstart](https://copyleftdev.github.io/veil-sdk/quickstart/): Run a synthetic case lookup and check both sides of the handoff.
+- [Architecture](https://copyleftdev.github.io/veil-sdk/architecture/): Trace the decision and the private value through the SDK.
+
+## Integration guides
+
+- [Sensitivity policy](https://copyleftdev.github.io/veil-sdk/sensitivity-policy/): Define and verify field rules and recognizable formats.
+- [Secret providers](https://copyleftdev.github.io/veil-sdk/provider-reference/): Compare supported stores, versions, and runtimes.
+- [Grant and release model](https://copyleftdev.github.io/veil-sdk/release-model/): Understand authorization, destination checks, and retries.
+- [Provider gym](https://copyleftdev.github.io/veil-sdk/run-the-provider-gym/): Reproduce the browser and provider contract checks.
+
+## Source and discovery
+
+- [Source repository](https://github.com/copyleftdev/veil-sdk): Rust SDK, bindings, and tests.
+- [Markdown guides](https://github.com/copyleftdev/veil-sdk/tree/main/sdk/docs): Authored documentation.
+- [Sitemap](https://copyleftdev.github.io/veil-sdk/sitemap.xml): Canonical documentation URLs.

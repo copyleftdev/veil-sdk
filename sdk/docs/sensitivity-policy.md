@@ -1,3 +1,8 @@
+---
+search_title: "Define sensitive fields and redaction patterns | VEIL SDK"
+description: "Declare private field labels and value patterns for your workflow. Test how VEIL handles a research alias, a lot number, and their echoes in a model request."
+---
+
 # Define what your application treats as sensitive
 
 A research portal might keep a participant alias private. A logistics system might protect shipment references wherever they appear in text. VEIL lets each application supply its own field labels and value patterns when it constructs a projection. Choose the policy from trusted application configuration for the workflow or tenant.

@@ -1,3 +1,8 @@
+---
+search_title: "Secret provider adapters | VEIL SDK reference"
+description: "Compare AWS Secrets Manager, Google Secret Manager, OpenBao, and Cloudflare adapters by runtime, version selection, credentials, and failure behavior."
+---
+
 # Secret provider reference
 
 Choose the adapter for the process that will release the secret. A native VEIL worker can read from AWS Secrets Manager, OpenBao KV v2, or Google Cloud Secret Manager through a local CLI. A WebAssembly Worker on Cloudflare reads a binding in its own isolate.

@@ -1,3 +1,8 @@
+---
+search_title: "Browser worker and judge decisions | VEIL architecture"
+description: "Follow the worker loop from observation through a typed model decision, grant checks, and execution. Inspect the Rust implementation."
+---
+
 # Worker and judge
 
 The worker holds the adapter, projection, vault, session subject, goal, field mapping, and step clock. A judge implements one asynchronous method. It receives a projected request and returns a typed decision or its own error.

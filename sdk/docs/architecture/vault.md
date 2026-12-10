@@ -1,3 +1,8 @@
+---
+search_title: "Vault custody and single-use grants | VEIL architecture"
+description: "Trace handle registration, grant validation, provider reads, and the moment a single-use secret release is consumed in the Rust vault."
+---
+
 # Vault custody
 
 Each entry binds a random kind-prefixed handle to three things: a locally held secret or external source, a grant, and a spent bit. The application supplies the subject, sink, page digest, and lease at registration. The handle allows the worker to find the entry.

@@ -1,3 +1,8 @@
+---
+search_title: "Build and verify an SDK release | VEIL"
+description: "Rehearse VEIL’s release checks, package the Linux C and Python bundle, verify its checksum, and prepare a tagged GitHub Release."
+---
+
 # Ship an SDK release
 
 VEIL distributes SDK source at a Git tag and a Linux x86-64 bundle through GitHub Releases. You need a GitHub account with permission to push the version tag and publish the draft. GitHub Actions supplies the job token for uploading assets. The Cloudflare fixture uses npm to install public test dependencies. The release process requires zero npm, crates.io, PyPI, or cloud-provider credentials. [GitHub job tokens](https://docs.github.com/en/actions/concepts/security/github_token)

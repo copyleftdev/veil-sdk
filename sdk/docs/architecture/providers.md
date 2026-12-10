@@ -1,3 +1,8 @@
+---
+search_title: "Secret provider implementations | VEIL architecture"
+description: "Inspect native CLI adapters and Cloudflare Worker bindings. Trace how the vault requests a selected secret version and handles provider errors."
+---
+
 # Secret providers
 
 A provider implements `SecretSource::read` and returns a `Secret` or `ProviderError`. The vault invokes it after the first authorization and owns the subsequent destination check. A custom source needs to implement the read contract. Grant state stays with the vault.

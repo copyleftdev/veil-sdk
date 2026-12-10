@@ -1,3 +1,8 @@
+---
+search_title: "Write and verify a developer guide | VEIL SDK"
+description: "Write an SDK tutorial or reference page, check its examples, and preview the MdDocs site before publishing to GitHub Pages."
+---
+
 # Write and review a VEIL guide
 
 Start a documentation change with a reader and a finish condition. For a provider integration, a useful finish condition is “An application engineer can bind a versioned secret to a field and verify which value the browser received.” That gives the writer an example to build and the reviewer an outcome to test.
@@ -63,3 +68,9 @@ On the architecture page, each VEIL check icon links to the named assertion and 
 Keep each component page under `sdk/docs/architecture/`. Link to it from the architecture index and, for components in the animated diagram, from the corresponding SVG node. Describe the input, decision branches, and observable output. Include an executable check and its working directory.
 
 Source disclosures use `pymdownx.snippets` inside fenced code blocks. Give the directive a path relative to the repository root. The strict build reads that checkout and fails for missing files. The disclosure’s `data-symbols` names literal definition fragments for the source navigator. When adding a source directory outside the existing Pages workflow filters, include it in the workflow so edits rebuild the published code.
+
+## Check search and social previews
+
+Set `search_title` and `description` in each guide’s Markdown front matter. Describe the question a reader can answer on that page. The template uses these values for search snippets, link previews, and structured data. The site also publishes a [guide index for assistants](https://copyleftdev.github.io/veil-sdk/llms.txt) and a [sitemap](https://copyleftdev.github.io/veil-sdk/sitemap.xml).
+
+Share a guide’s canonical Pages URL to use its large-image preview. The PNGs are available separately for posts: [overview card](assets/social/overview.png), [architecture card](assets/social/architecture.png), and [repository card](assets/social/repository.png). To configure the preview for links to the GitHub repository itself, upload the 1280 × 640 repository card under **Settings → General → Social preview**.

@@ -1,3 +1,8 @@
+---
+search_title: "Test browser and vault provider contracts | VEIL SDK"
+description: "Run disposable OpenBao, AWS, Google Cloud, and Cloudflare fixtures. Check version pinning, single-use replay, and what reaches the model."
+---
+
 # Run the provider gym
 
 Run the gym when you change a provider adapter or the vault’s release path. It checks whether the worker fills the authorized browser field with the requested secret version and whether replaying the same single-use grant fails. A second suite checks Cloudflare bindings inside a local Worker. Both suites use synthetic secrets.

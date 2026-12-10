@@ -1,3 +1,8 @@
+---
+search_title: "How the browser gym scores a scenario | VEIL architecture"
+description: "Read the seeded gym scenarios and scoring logic. See which observations establish an authorized fill, a refused release, or a remaining limitation."
+---
+
 # Gym and experiments
 
 The SDK gym asks what a particular run demonstrated. Its evidence comes from the requests shown to a judge, the actions handed to an adapter, and the observed destination state. These observations answer different questions.

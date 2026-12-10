@@ -1,3 +1,8 @@
+---
+search_title: "VEIL architecture | How a protected browser fill works"
+description: "Trace a case reference from vault registration to a verified browser field. Follow the model request separately and inspect each component in the Rust SDK."
+---
+
 # Inside a protected fill
 
 Follow a case reference through a support portal. The application holds the reference, the model selects the search field, and the worker checks whether the live form may receive that value. Two paths meet at that decision. Select a component in the diagram to inspect its code, or [browse all components](#find-the-implementation).

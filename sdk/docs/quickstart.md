@@ -1,3 +1,8 @@
+---
+search_title: "VEIL SDK quickstart | Run a protected browser fill"
+description: "Run a Rust browser-worker example and inspect what the model saw and which value the field received. Try the privacy core from Python or C."
+---
+
 # Use VEIL to fill a field with a protected value
 
 VEIL lets a decision model choose a browser field while your application keeps custody of the value. A **handle** names a registered value in the model’s request. A **grant** specifies the subject, destination, and lease under which the worker may release that value.

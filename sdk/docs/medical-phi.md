@@ -1,3 +1,8 @@
+---
+search_title: "Healthcare and PHI fixtures | VEIL SDK"
+description: "Inspect VEIL’s synthetic healthcare fixtures, test a medical record number rule, and see the limits of field-level protection and cohort checks."
+---
+
 # Configure a healthcare workflow for PHI
 
 A benefits portal may show a member ID in a field and repeat it in a claim note. Review what the judge receives in both places. VEIL supplies projection rules and synthetic dental fixtures. Each integration supplies its own healthcare policy, including the field labels, aliases, and identifier formats its portal actually uses.

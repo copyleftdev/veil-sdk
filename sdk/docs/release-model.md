@@ -1,3 +1,8 @@
+---
+search_title: "How a vault secret reaches a browser field | VEIL SDK"
+description: "Follow a single-use grant through provider access, destination checks, and browser fill. See when the worker can retry and when the grant is spent."
+---
+
 # How a release works
 
 A provider permission answers **“May this process read this secret?”** A VEIL grant answers **“May this session put the value in this field on this page?”** An application using an external provider needs both decisions to succeed.

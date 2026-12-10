@@ -1,3 +1,8 @@
+---
+search_title: "VEIL SDK | Keep vault secrets out of LLM prompts"
+description: "Keep passwords and private identifiers out of LLM prompts. Let a Rust browser worker verify the destination and fill the approved field from your vault."
+---
+
 <section class="hero" markdown="1">
 <div class="intro" markdown="1">
 

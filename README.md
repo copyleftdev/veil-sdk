@@ -4,7 +4,7 @@
 
 [![Tip my tokens](https://tokentip.to/badge/copyleftdev.svg?logo=1)](https://tokentip.to/@copyleftdev)
 
-**Give a browser agent access to a secret without sending the secret to the LLM.**
+[![VEIL SDK. Keep vault secrets out of LLM prompts.](sdk/docs/assets/social/repository.png)](https://copyleftdev.github.io/veil-sdk/)
 
 </div>
 

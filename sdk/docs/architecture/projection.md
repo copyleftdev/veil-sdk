@@ -1,3 +1,8 @@
+---
+search_title: "How model request filtering works | VEIL architecture"
+description: "Follow the Rust projection code as it selects browser data, recognizes private values, shapes text, and builds the request a judge receives."
+---
+
 # Projection
 
 `Projection::project` accepts the worker’s ordered JSON request and returns the JSON a judge may receive. Order matters when a model is choosing between offered options. The projection’s `Json::Object` stores key/value pairs in sequence.

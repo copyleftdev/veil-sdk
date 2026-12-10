@@ -1,3 +1,8 @@
+---
+search_title: "Browser grant authorization checks | VEIL architecture"
+description: "Inspect the ordered checks for subject, field, origin, method, form action, page digest, and lease that authorize or refuse a protected fill."
+---
+
 # Grant decisions
 
 `Grant::authorize` is a synchronous comparison between an approved grant and one live observation. The function returns the first refusal in the order below. It performs no I/O and holds no mutable consumption state.

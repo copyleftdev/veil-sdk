@@ -1,3 +1,8 @@
+---
+search_title: "Rust, C, and Python entry points | VEIL architecture"
+description: "Choose the Rust facade for a browser worker or call the privacy core through the C ABI and Python wrapper. Inspect memory ownership at the boundary."
+---
+
 # SDK and host integrations
 
 A Rust application can assemble a worker. A C or Python process can call the pure core over JSON.

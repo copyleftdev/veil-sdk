@@ -1,3 +1,8 @@
+---
+search_title: "Fill a password from Google Secret Manager | VEIL SDK"
+description: "Bind a Google Secret Manager version to a browser field, session, and approved destination. Verify the fill with the local provider gym."
+---
+
 # Fill a password field from Google Secret Manager
 
 Give a VEIL worker permission to fill one password field with one version of a secret. Your application supplies the authenticated session, the approved destination, and a provider reference. VEIL gives the judge a handle and reads the secret when the worker is ready to fill the field.

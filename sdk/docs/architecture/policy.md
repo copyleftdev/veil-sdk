@@ -1,3 +1,8 @@
+---
+search_title: "Field classification and cohort checks | VEIL architecture"
+description: "Inspect rule precedence, per-field treatments, and how the SDK measures whether a combination of displayed attributes identifies a subject."
+---
+
 # Sensitivity policy and cohort checks
 
 The policy answers two different questions. How should VEIL display this field? Could a combination of displayed attributes distinguish a subject in this population? The application supplies the field declaration and, for the second question, a cohort of records.

@@ -1,3 +1,8 @@
+---
+search_title: "Browser adapter and sink measurement | VEIL architecture"
+description: "Inspect how the CDP adapter observes a page and measures the effective form destination before the worker can fill a private value."
+---
+
 # Browser adapter
 
 A fill crosses the browser boundary twice. First the worker asks where the value would go. Later it asks the adapter to write the released value. The adapter trait gives these operations different inputs and error paths.
