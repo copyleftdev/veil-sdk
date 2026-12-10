@@ -1,5 +1,5 @@
 site_name: VEIL
-site_description: Define which values your browser agent may show a model and which forms may receive them. Use the Rust worker or call the privacy core from Python or C.
+site_description: Keep vault secrets out of LLM prompts. VEIL lets browser agents use passwords and private identifiers in authorized form fields.
 site_url: https://copyleftdev.github.io/veil-sdk/
 repo_url: https://github.com/copyleftdev/veil-sdk
 docs_dir: sdk/docs

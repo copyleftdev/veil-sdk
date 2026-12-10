@@ -4,13 +4,15 @@
 
 [![Tip my tokens](https://tokentip.to/badge/copyleftdev.svg?logo=1)](https://tokentip.to/@copyleftdev)
 
-**Let a model choose a browser field while your application controls which values can reach it.**
+**Give a browser agent access to a secret without sending the secret to the LLM.**
 
 </div>
 
-A support agent needs a case reference to look up a ticket. A warehouse agent needs a shipment reference to check a delivery. In either workflow, the model can choose the search field from the projected page. Your application holds the actual reference and authorizes the destination.
+A browser agent needs a password to sign in. If the application puts that password in the prompt, the model receives it before the browser ever opens the form. A private account or shipment reference can also reach the model later if the portal repeats it in a search result.
 
-VEIL is a Rust SDK for this handoff. Your application declares which field labels and value formats are sensitive. The worker projects the page for the model, checks the selected field and form destination against a grant, and fills the field if the checks pass. The [policy guide](sdk/docs/sensitivity-policy.md) shows how to write a rule and inspect what the model receives.
+VEIL keeps the value in your application or secret store. The LLM chooses a field from a filtered view of the page. The Rust worker checks the live field and form destination against the grant, then fills the approved field. You can register private references and define field labels or patterns so VEIL also filters recognized values when they reappear in a model request.
+
+[Run a protected fill](sdk/docs/quickstart.md) · [Inspect the model request](sdk/docs/sensitivity-policy.md)
 
 ## The SDK
 

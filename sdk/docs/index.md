@@ -1,9 +1,9 @@
 <section class="hero" markdown="1">
 <div class="intro" markdown="1">
 
-# Let the model choose the field. Keep the value private.
+# Keep vault secrets out of LLM prompts.
 
-A browser agent can look up a support case, track a shipment, or sign in to a supplier portal. The model chooses the field. Your application defines which values are private, and VEIL checks where each one may be filled.
+A browser agent needs a password to sign in. The LLM can choose the field using a filtered view of the page. VEIL checks the form’s destination and fills the approved field from your vault. The same handoff works for a case reference or shipment ID.
 
 [Explore the architecture](architecture.md) [Run a local fill](quickstart.md)
 
