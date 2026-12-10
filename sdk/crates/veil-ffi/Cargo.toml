@@ -1,0 +1,29 @@
+[package]
+name = "veil-ffi"
+description = "The C ABI for VEIL's pure core: project the sanitized state, check a grant, classify a field, test k-anonymity. JSON in, JSON out, panic-safe. The seam for C, WASM and Python bindings."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+veil-grant = { path = "../veil-grant" }
+veil-policy = { path = "../veil-policy" }
+veil-projection = { path = "../veil-projection" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+# The FFI boundary is the one place raw pointers are unavoidable; unsafe is allowed here and
+# confined to thin marshalling, with clippy still pedantic.
+[lints.rust]
+unsafe_code = "allow"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+doc_markdown = "allow"

@@ -1,0 +1,14 @@
+# VEIL documentation
+
+VEIL lets a model choose a browser action while your application holds the private value needed to carry it out. Start with a field in your workflow. Which label can the model see? Which value must stay in application custody? Which form may receive it?
+
+## Build an integration
+
+- **Try a protected fill.** Follow a synthetic case reference from a support desk’s vault to its search form. Inspect the model request and the action the adapter executed. [Run the quickstart](../sdk/docs/quickstart.md)
+- **Define private data.** Use field labels for research aliases, a pattern for lot numbers in dispatch notes, or a registered handle for a known account reference. [Write a workflow policy](../sdk/docs/sensitivity-policy.md)
+- **Authorize the destination.** Bind a provider-backed password to a session, field, and form destination. [Integrate a secret provider](../sdk/docs/register-a-provider.md)
+- **Choose a language.** Use Rust for the browser worker or call the privacy core from Python or C. [Use VEIL in your application](../sdk/docs/quickstart.md#use-veil-in-your-application)
+
+## Understand the evidence
+
+The [architecture walkthrough](../sdk/docs/architecture.md) traces the decision and the value through the SDK. The [healthcare case study](../sdk/docs/medical-phi.md) reports what the synthetic portal and cohort tests measured.

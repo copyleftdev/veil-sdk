@@ -1,0 +1,16 @@
+[package]
+name = "veil-adapter"
+description = "The Adapter trait: how a browser becomes an Observation. Its output is the E08 measurement contract, so an adapter cannot satisfy the type without reporting the effective submit sink and whether it is verifiable."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+veil-grant = { path = "../veil-grant" }
+veil-projection = { path = "../veil-projection" }
+serde = { workspace = true }
+
+[lints]
+workspace = true

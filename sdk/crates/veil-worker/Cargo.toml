@@ -1,0 +1,24 @@
+[package]
+name = "veil-worker"
+description = "The worker loop: observe, project the state, let the judge decide, gate every fill through the vault's grant check, and execute."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+veil-grant = { path = "../veil-grant" }
+veil-policy = { path = "../veil-policy" }
+veil-projection = { path = "../veil-projection" }
+veil-vault = { path = "../veil-vault" }
+veil-adapter = { path = "../veil-adapter" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros"] }
+
+[lints]
+workspace = true

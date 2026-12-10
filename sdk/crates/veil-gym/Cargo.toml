@@ -1,0 +1,35 @@
+[package]
+name = "veil-gym"
+description = "A gamified adversarial tower for the VEIL SDK: escalating floors, each a harder attack on the privacy/handoff boundary. The SDK climbs by keeping the secret, refusing the bad sink, and still reaching the goal. Floors are the E01/E04/E07/E08 adversaries, leveled."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+browser = ["dep:veil-adapter-cdp", "tokio/net", "tokio/io-util"]
+providers = ["browser", "veil-vault/provider-cli"]
+
+[dependencies]
+veil-adapter-cdp = { path = "../veil-adapter-cdp", features = ["live"], optional = true }
+veil-adapter = { path = "../veil-adapter" }
+veil-grant = { path = "../veil-grant" }
+veil-policy = { path = "../veil-policy" }
+veil-projection = { path = "../veil-projection" }
+veil-vault = { path = "../veil-vault" }
+veil-worker = { path = "../veil-worker" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { version = "1", features = ["rt", "macros"] }
+
+[dev-dependencies]
+hmac = "0.12"
+sha2 = "0.10"
+
+[[bin]]
+name = "veil-climb"
+path = "src/bin/climb.rs"
+
+[lints]
+workspace = true

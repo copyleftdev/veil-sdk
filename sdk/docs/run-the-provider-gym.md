@@ -1,0 +1,87 @@
+# Run the provider gym
+
+Run the gym when you change a provider adapter or the vault’s release path. It checks whether the worker fills the authorized browser field with the requested secret version and whether replaying the same single-use grant fails. A second suite checks Cloudflare bindings inside a local Worker. Both suites use synthetic secrets.
+
+## Prepare the host
+
+Use a Bash shell with access to a running Docker daemon, the Docker CLI, uv, Rust, Cargo, and a headless Chrome or Chromium executable. The SDK workspace declares Rust 1.90 as its minimum. uv provisions the Python test dependencies. The first run needs access to package and container registries to populate its caches.
+
+The Cloudflare fixture compiles Rust to WebAssembly. Install the target and the CLI version pinned by the fixture if either is missing.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install --locked wasm-bindgen-cli --version 0.2.108
+```
+
+## Run both suites
+
+From the repository root, run the following command. Set `VEIL_CHROME` to the executable on your machine. The launcher can also discover Chromium in the Linux Playwright cache when the variable is unset.
+
+```sh
+VEIL_CHROME=/usr/bin/google-chrome ./sdk/scripts/provider_gym.sh
+```
+
+The runner starts disposable services, seeds two versions, and supplies isolated clients to the Rust tests. OpenBao reads use a scoped token. AWS and Google clients call local emulators. The Cloudflare suite runs the compiled vault inside Miniflare/workerd. The fixture supplies the identities and endpoints for all four providers. The fixture is defined in `sdk/scripts/provider_gym.py`.
+
+## Read the result
+
+Look for a Cargo summary with **five passed** and a final pytest summary with **two passed**. The Cargo run accounts for the first pytest test. The second pytest test exercises Cloudflare.
+
+| Provider | What a passing run establishes |
+| --- | --- |
+| OpenBao and AWS | After version 2 exists, a grant pinned to version 1 fills the password field with version 1. The judge’s requests omit the fixture password, and the worker refuses a second fill. Latest and missing-value reads also have explicit assertions. |
+| Google Cloud | The same pinned-version fill and replay checks pass. The adapter reads the latest version, handles a missing version, preserves UTF-8 and a trailing newline, and rejects a binary payload. |
+| Cloudflare | The compiled vault reads a deployment binding and observes a Secrets Store update. Deleted and missing bindings fail. An unverified sink and an attempted replay are refused. The Worker returns a status and an empty body. |
+
+These checks cover local runtime and adapter behavior. Production IAM, KMS configuration, regional Google endpoints, and Cloudflare account permissions require validation in the target account. The browser assertions live in `sdk/crates/veil-gym/tests/providers.rs`. The Worker assertions live under `sdk/scripts/fixtures/cloudflare/`.
+
+## Inspect the harness checks
+
+### Credential redaction
+
+`published_credentials_and_their_unlabelled_echoes_are_redacted` projects five published credential examples. For each one, the test checks the full projected request for the fixture value and checks that ordinary instructions survive. Run this test from the repository root.
+
+```sh
+cargo test --locked --manifest-path sdk/Cargo.toml -p veil-gym --test credential_discovery published_credentials_and_their_unlabelled_echoes_are_redacted
+```
+
+The same gym exercises application-defined labels and value formats. To compare two policies on the same request and check that built-in credential protection still applies, run the following from the repository root. [Define a sensitivity policy](sensitivity-policy.md)
+
+```sh
+cargo test --locked --manifest-path sdk/Cargo.toml -p veil-gym --test credential_discovery application_
+```
+
+### Destination recheck
+
+`external_release_authorizes_on_both_sides_of_the_read` counts reads from a test provider. An unverifiable initial observation produces zero reads. When the second observation becomes unverifiable, the vault refuses release and a later authorized attempt can still succeed.
+
+```sh
+cargo test --locked --manifest-path sdk/Cargo.toml -p veil-vault --test vault external_release_authorizes_on_both_sides_of_the_read
+```
+
+### Single-use replay
+
+The three native browser cases call `check_fill` in `sdk/crates/veil-gym/tests/providers.rs`. Each reads the filled field through a second Chrome connection and checks that another worker step with the same grant returns `Denied::AlreadySpent`. The Cloudflare fixture checks replay inside the isolate after release. [Run both suites](#run-both-suites)
+
+## Recover from a failed run
+
+The fixture tears down its service containers, client wrappers, and temporary directories when setup or a test raises an error. Chrome uses a fresh profile and a browser-assigned port. Run the same command again after correcting the reported failure.
+
+- **A client failed its readiness check.** Run `docker info` to confirm daemon access, then check the runner output for the service name or image-pull error.
+- **Chrome could not be found.** Set `VEIL_CHROME` to the full executable path and rerun.
+- **The Wasm target is missing or the bindgen versions differ.** Check `rustup target list --installed` and `wasm-bindgen --version` against the prerequisites above.
+- **Cargo reports ignored provider tests.** Use the shell runner. It provisions the fixtures and invokes the ignored Rust tests with their required environment.
+
+## Verify the golden fixtures
+
+The provider gym creates disposable secrets to check version selection. Two other suites use published fixtures to answer different questions. Run them from the repository root.
+
+| Fixture | Source of truth | What a passing test establishes |
+| --- | --- | --- |
+| Credential examples in `sdk/crates/veil-gym/tests/fixtures/published_secrets.json` | AWS documentation and IETF RFCs supply the example values. Each record includes a source URL and a location in the publication. | VEIL’s gym defines the expected handling. It checks an authorized fill, a page echo, a tenant mismatch, and replay for each example. The discovery tests also check which data reaches the judge. |
+| Cryptographic vectors in `sdk/crates/veil-gym/tests/fixtures/known_answers.tsv` | NIST SHA-256 examples and RFC 4231 supply both the inputs and the expected digests. | The gym’s SHA-256 and HMAC-SHA-256 checks produce the published outputs for those inputs. |
+
+```sh
+cargo test --locked --manifest-path sdk/Cargo.toml -p veil-gym
+cargo test --locked --manifest-path sdk/Cargo.toml -p veil-gym --test crypto_vectors
+```

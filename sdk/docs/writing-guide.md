@@ -1,0 +1,65 @@
+# Write and review a VEIL guide
+
+Start a documentation change with a reader and a finish condition. For a provider integration, a useful finish condition is “An application engineer can bind a versioned secret to a field and verify which value the browser received.” That gives the writer an example to build and the reviewer an outcome to test.
+
+## Choose the page by the reader’s question
+
+| Reader’s question | Page and editorial approach |
+| --- | --- |
+| Can I see one successful handoff? | Give the reader a small, repeatable tutorial with synthetic data and observable output. |
+| How do I integrate or run this? | Write a task guide. State the starting directory, dependencies, and success condition. |
+| Which versions, types, and errors does this provider support? | Update the provider reference. Keep the exact identifiers and the provider’s own source together. |
+| Why does VEIL check the grant twice? | Explain the decision using one sequence of events and the failure it handles. |
+
+This division follows Daniele Procida’s Diátaxis framework. [Diátaxis](https://diataxis.fr/)
+
+Use the portal’s field labels when documenting an example. For general guides, choose a task such as looking up a case or signing in to a supplier portal. When citing a healthcare experiment, name the fixture, the population, and the result it measured.
+
+## Draft a procedure
+
+1. Name the action in the heading. “Run the provider gym” tells the reader what they can do.
+2. Put the working directory and prerequisites before the first command. Identify example names and the values the reader supplies.
+3. Pair each important action with an observable result. For a fill, show how to inspect the destination field. A judge returning `Done` establishes only that the judge chose to finish.
+4. Document recovery where the reader makes the decision. For single-use grants, say whether the failed attempt reached release and whether another authorized attempt is possible.
+
+The Google developer documentation guide pairs actions with context and results. Microsoft’s style guide uses parallel task headings and one main action per step. [Google procedure guidance](https://developers.google.com/style/procedures) · [Microsoft step-by-step guidance](https://learn.microsoft.com/en-us/style-guide/procedures-instructions/writing-step-by-step-instructions)
+
+## Review the change as a team
+
+| Reviewer | What to verify |
+| --- | --- |
+| Writer | Follow the page from its stated starting directory. Check that every placeholder has a meaning and every cross-reference opens the intended page. |
+| SDK or provider maintainer | Compile the Rust example against the facade and named feature. Check version selection, credential source, and error behavior against the implementation and the provider contract. |
+| Test or operations reviewer | Run the documented command. Record the outcome, the environment it exercised, and any hosted behavior that still needs validation. |
+
+For example, replace “Google Cloud authentication is verified” with “The official Google CLI fetched version 1 from a local Secret Manager emulator and Chrome received the expected fixture value.” The latter claim names the client, environment, and observation a reviewer can reproduce.
+
+## Preview the documentation
+
+From the repository root, build with the pinned MdDocs tooling.
+
+```sh
+uv run --python 3.9 --with-requirements sdk/docs-requirements.txt mddocs build --strict
+```
+
+Serve the generated pages from the repository root, then open `http://127.0.0.1:8000/` in a browser.
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory sdk/target/mddocs
+```
+
+Edit the Markdown under `sdk/docs/` and update `mddocs.yml` when adding a page to the navigation.
+
+## Publish on GitHub Pages
+
+In the repository’s **Settings → Pages**, select **GitHub Actions** as the build source. The Pages workflow builds the same MdDocs site when a documentation change reaches `main`. To publish the current revision again, run **Build and deploy VEIL documentation** from the Actions tab. Local previews and published project pages use relative links.
+
+The shared template lives in `sdk/docs-theme/`. The VEIL mark, diagrams, self-hosted fonts, and palette live in `sdk/docs/assets/`. Violet identifies information available to the judge. Copper identifies the protected value. Label both in diagrams so readers can follow the paths without relying on color.
+
+On the architecture page, each VEIL check icon links to the named assertion and its reproduction command. Update the dated result after rerunning the provider gym. The four provider marks identify their adapters. The artwork comes from the [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/), [Google Cloud Secret Manager console icon](https://cloud.google.com/icons), [OpenBao artwork](https://github.com/openbao/artwork), and [Cloudflare Secrets Store icon](https://github.com/cloudflare/cloudflare-docs/blob/production/src/icons/secrets-store.svg).
+
+## Maintain a component walkthrough
+
+Keep each component page under `sdk/docs/architecture/`. Link to it from the architecture index and, for components in the animated diagram, from the corresponding SVG node. Describe the input, decision branches, and observable output. Include an executable check and its working directory.
+
+Source disclosures use `pymdownx.snippets` inside fenced code blocks. Give the directive a path relative to the repository root. The strict build reads that checkout and fails for missing files. The disclosure’s `data-symbols` names literal definition fragments for the source navigator. When adding a source directory outside the existing Pages workflow filters, include it in the workflow so edits rebuild the published code.

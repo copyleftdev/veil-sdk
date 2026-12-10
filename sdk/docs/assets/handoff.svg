@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 422" role="img" aria-labelledby="title desc">
+  <title id="title">Exploded view of a protected fill</title>
+  <desc id="desc">Three aligned planes show a model-facing field reference, the worker’s grant check, and the protected value in the browser field. The orange value appears only on the destination plane.</desc>
+  <defs>
+    <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".8" fill="#bdadc8"/></pattern>
+    <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><path d="M0 0v5" stroke="#87709b" stroke-width="1.4"/></pattern>
+    <g id="sheet"><rect x="0" y="0" width="268" height="163" rx="9"/></g>
+    <g id="corner" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M13 29V15h14m215 0h13v14M13 134v14h14m215 0h13v-14"/></g>
+  </defs>
+  <path fill="url(#dots)" d="M14 16h532v385H14z"/>
+  <g data-guides="" stroke="#a196a8" stroke-width="1" stroke-dasharray="3 5" fill="none"><path d="M208 37v189M423 127v188M77 112v185M291 200v188"/></g>
+  <!-- Browser plane. The highlighted strip is the destination field. -->
+  <g data-plane="browser"><g transform="matrix(.8 .34 -.8 .45 208 225)">
+    <use href="#sheet" y="5" fill="#4c3448" stroke="#332435" stroke-width="2"/>
+    <use href="#sheet" fill="#533c50" stroke="#3c2b3c" stroke-width="2"/>
+    <use href="#corner" color="#d4becd"/>
+    <rect x="37" y="53" width="192" height="53" rx="5" fill="#715c71" stroke="#c4adbf"/>
+    <g data-value=""><rect x="37" y="53" width="192" height="53" rx="5" fill="#f2a467"/>
+    <g fill="#553847"><circle cx="63" cy="79" r="4.5"/><circle cx="80" cy="79" r="4.5"/><circle cx="97" cy="79" r="4.5"/><circle cx="114" cy="79" r="4.5"/><circle cx="131" cy="79" r="4.5"/><circle cx="148" cy="79" r="4.5"/></g>
+  </g>
+  </g>
+  </g>
+  <!-- Worker plane. The aperture indicates where a grant permits release. -->
+  <g data-plane="grant"><g transform="matrix(.8 .34 -.8 .45 208 132)">
+    <path d="M9 0h250q9 0 9 9v145q0 9-9 9H9q-9 0-9-9V9q0-9 9-9Zm30 56v49h189V56z" fill="#d5c6df" fill-rule="evenodd" stroke="#735d80" stroke-width="2"/>
+    <use href="#corner" color="#786383"/>
+    <rect data-gate="" x="30" y="47" width="206" height="67" rx="5" fill="none" stroke="#846a91"/>
+    <path d="M34 123h197v7H34z" fill="url(#hatch)"/>
+  </g>
+  </g>
+  <!-- Projected observation. The field holds an opaque reference. -->
+  <g data-plane="model"><g transform="matrix(.8 .34 -.8 .45 208 39)">
+    <use href="#sheet" y="4" fill="#b296c6" stroke="#72617e"/>
+    <use href="#sheet" fill="#e8d8f3" stroke="#695371" stroke-width="2"/>
+    <use href="#corner" color="#8c7697"/>
+    <rect x="33" y="32" width="119" height="5" rx="2" fill="#8c7399"/>
+    <rect x="33" y="55" width="198" height="48" rx="5" fill="#fcf6ff" stroke="#85708e" stroke-width="2"/>
+    <path d="M57 66h-7v23h7m58-23h7v23h-7" fill="none" stroke="#745484" stroke-width="3"/>
+    <path d="M64 79h43" stroke="#745484" stroke-width="5" stroke-dasharray="5 4"/>
+    <path d="M35 122h82m10 0h26" stroke="#ad94bc" stroke-width="4"/>
+  </g>
+  </g>
+  <g data-labels="" stroke="#76667c" stroke-width="1" fill="none">
+    <path d="M373 104l30-24h40"/><path d="M373 198l30-24h40"/><path d="M373 291l30-24h40"/>
+  </g>
+  <g data-labels="" fill="#49364e" font-family="system-ui,sans-serif" font-size="16" font-weight="550">
+    <text x="401" y="72">Model view</text><text x="401" y="166">Grant check</text><text x="401" y="259">Browser field</text>
+  </g>
+  <g data-labels="" fill="#705c78"><circle cx="373" cy="104" r="3"/><circle cx="373" cy="198" r="3"/><circle cx="373" cy="291" r="3"/></g>
+</svg>

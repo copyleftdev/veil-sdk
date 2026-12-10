@@ -1,0 +1,104 @@
+name: SDK CI and release
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUSTUP_TOOLCHAIN: 1.90.0
+
+jobs:
+  sdk:
+    name: SDK and release bundle
+    outputs:
+      commit: ${{ steps.source.outputs.commit }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: source
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy
+      - name: Format, lint and test the SDK
+        working-directory: sdk
+        run: |
+          cargo fmt --all --check
+          cargo clippy --locked --release --workspace --all-targets -- -D warnings
+          cargo test --locked --release --workspace
+      - name: Build a downstream Rust application from the checked-out commit
+        run: ./sdk/scripts/test-git-consumer.sh
+      - name: Build and test the distribution
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            sdk/scripts/package-release.sh "$GITHUB_REF_NAME"
+          else
+            sdk/scripts/package-release.sh
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        with:
+          name: verified-linux-bundle
+          path: sdk/target/dist/
+          if-no-files-found: error
+          overwrite: true
+
+  gym:
+    name: Browser and provider contracts
+    runs-on: ubuntu-24.04
+    env:
+      VEIL_CHROME: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+      - run: cargo install --locked wasm-bindgen-cli --version 0.2.108
+      - run: cargo test --locked --manifest-path sdk/Cargo.toml -p veil-gym --features browser --test browser
+      - run: ./sdk/scripts/provider_gym.sh
+
+  docs:
+    name: Documentation build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv run --python 3.9 --with-requirements sdk/docs-requirements.txt mddocs build --strict
+
+  draft:
+    name: Draft GitHub Release
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+    needs: [sdk, gym, docs]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency: release-${{ github.ref }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verified-linux-bundle
+          path: dist
+      - name: Verify and attach the tested assets
+        working-directory: dist/${{ github.ref_name }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED_COMMIT: ${{ needs.sdk.outputs.commit }}
+        run: |
+          sha256sum --check SHA256SUMS
+          current_commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF" --jq .sha)
+          if [[ "$current_commit" != "$TESTED_COMMIT" ]]; then
+            echo "The release tag moved after checkout. Draft creation stopped." >&2
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --draft --generate-notes --title "VEIL $GITHUB_REF_NAME" \
+            "veil-ffi-${GITHUB_REF_NAME#v}-x86_64-unknown-linux-gnu.tar.gz" SHA256SUMS

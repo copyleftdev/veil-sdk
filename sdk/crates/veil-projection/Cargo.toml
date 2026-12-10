@@ -1,0 +1,19 @@
+[package]
+name = "veil-projection"
+description = "VEIL's projection: what the decision model is shown, pure and model-independent."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
+regex = "1"
+aho-corasick = "1"
+veil-policy = { path = "../veil-policy" }
+
+[lints]
+workspace = true

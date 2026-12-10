@@ -1,0 +1,29 @@
+[package]
+name = "veil-adapter-cdp"
+description = "A real browser adapter over the Chrome DevTools Protocol, carrying the hardened E08 measurement. The CDP transport sits behind a trait so the adapter logic is tested without a browser."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+live = ["dep:tokio", "dep:tokio-tungstenite", "dep:futures-util", "dep:tempfile"]
+
+[dependencies]
+tempfile = { version = "3", optional = true }
+veil-adapter = { path = "../veil-adapter" }
+tokio = { version = "1", features = ["rt", "net", "time", "macros"], optional = true }
+tokio-tungstenite = { version = "0.24", optional = true }
+futures-util = { version = "0.3", optional = true }
+veil-grant = { path = "../veil-grant" }
+veil-projection = { path = "../veil-projection" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros"] }
+
+[lints]
+workspace = true

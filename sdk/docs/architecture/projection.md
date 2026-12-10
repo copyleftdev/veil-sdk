@@ -1,0 +1,67 @@
+# Projection
+
+`Projection::project` accepts the worker’s ordered JSON request and returns the JSON a judge may receive. Order matters when a model is choosing between offered options. The projection’s `Json::Object` stores key/value pairs in sequence.
+
+Use `Projection::with_tokens` to pair your application’s private values with their vault handles. The earlier member and claim examples in the source come from the benefits-portal experiments. The token list accepts pairs for any field in your workflow. [Define sensitive fields and formats](../sensitivity-policy.md)
+
+## Select before scanning
+
+`schema::request` reconstructs the supported request shape. It selects fields from elements, page state, recent actions, instructions, and criteria. Roles and operations come from explicit lists. Incorrectly typed fields drop out. A target option must have a numeric key and later resolve to an observed element. Arbitrary adapter metadata stays outside the selected request.
+
+## Discover before shaping
+
+`credentials::sanitize` collects candidate strings from the selected request. Context can come from a password field, a recognized credential assignment, an application-defined sensitive label, or a configured pattern. A labelled target criterion can contribute its current value. Discovery precedes digit shaping so the original bytes still match literal echoes in other fields. Replacement uses leftmost-longest matching. A registered value can map to its supplied handle. Otherwise the replacement is `[withheld]`. [Sensitivity policy](policy.md)
+
+## Render the model view
+
+`value_of` treats password, editable, and displayed fields separately. For ordinary page text, `unit_str` tokenizes known values, shapes digit runs, and queries the origin’s vocabulary. Admission depends on both the minimum number of sessions and the observed share for that unit. Page-text addressing optionally lets the previous line supply a label. Instructions have a different admission rule, so an unrecognized identifier in caller-approved prose can remain visible.
+
+## Check the implementation
+
+From `sdk/`, run `cargo test --locked -p veil-projection --test parity` for recorded request parity and `cargo test --locked -p veil-gym --test credential_discovery` for redaction, public controls, and application-defined patterns. [Configure a projection](../sensitivity-policy.md)
+
+## Read the source
+
+<details id="protocol-field-selection" class="source-file" data-symbols="fn element|fn instructions|fn question|fn request" markdown="1">
+<summary>Protocol field selection · <code>schema.rs</code></summary>
+
+[Open sdk/crates/veil-projection/src/schema.rs on GitHub](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/crates/veil-projection/src/schema.rs)
+
+````rust
+--8<-- "sdk/crates/veil-projection/src/schema.rs"
+````
+
+</details>
+
+<details id="sensitive-value-discovery" class="source-file" data-symbols="fn discover_text|fn discover_fields|fn sanitize|fn redact" markdown="1">
+<summary>Sensitive value discovery · <code>credentials.rs</code></summary>
+
+[Open sdk/crates/veil-projection/src/credentials.rs on GitHub](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/crates/veil-projection/src/credentials.rs)
+
+````rust
+--8<-- "sdk/crates/veil-projection/src/credentials.rs"
+````
+
+</details>
+
+<details id="projection-pipeline" class="source-file" data-symbols="fn project(&amp;self|fn value_of|fn unit_str|fn page_line|fn criterion" markdown="1">
+<summary>Projection pipeline · <code>projection.rs</code></summary>
+
+[Open sdk/crates/veil-projection/src/projection.rs on GitHub](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/crates/veil-projection/src/projection.rs)
+
+````rust
+--8<-- "sdk/crates/veil-projection/src/projection.rs"
+````
+
+</details>
+
+<details id="ordered-json-representation" class="source-file" data-symbols="enum Json|fn update" markdown="1">
+<summary>Ordered JSON representation · <code>ordered.rs</code></summary>
+
+[Open sdk/crates/veil-projection/src/ordered.rs on GitHub](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/crates/veil-projection/src/ordered.rs)
+
+````rust
+--8<-- "sdk/crates/veil-projection/src/ordered.rs"
+````
+
+</details>

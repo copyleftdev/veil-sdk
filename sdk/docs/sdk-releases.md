@@ -1,0 +1,75 @@
+# Ship an SDK release
+
+VEIL distributes SDK source at a Git tag and a Linux x86-64 bundle through GitHub Releases. You need a GitHub account with permission to push the version tag and publish the draft. GitHub Actions supplies the job token for uploading assets. The Cloudflare fixture uses npm to install public test dependencies. The release process requires zero npm, crates.io, PyPI, or cloud-provider credentials. [GitHub job tokens](https://docs.github.com/en/actions/concepts/security/github_token)
+
+## Rehearse before tagging
+
+Open a pull request to run **SDK CI and release**. The workflow also runs on pushes to `main`. The three checks run independently.
+
+| Check | What must pass |
+| --- | --- |
+| SDK and release bundle | Rust 1.90 formatting, Clippy, locked workspace tests, and published cryptographic vectors. A separate Rust application consumes the checkout as a Git dependency. CI extracts the Linux bundle, compiles its C example, and runs the Python binding tests from outside the extracted directory. |
+| Browser and provider contracts | Chrome exercises the browser adapter. The provider gym runs the OpenBao, AWS, Google Cloud, and Cloudflare contracts against disposable services and the local Workers runtime. |
+| Documentation build | MdDocs builds the site in strict mode and resolves the source excerpts from the same checkout. |
+
+To practice the handoff on GitHub, select **Actions → SDK CI and release → Run workflow** on your branch. Download **verified-linux-bundle** from that run and open its version directory. Only a tag push triggers the draft job. The separate Pages workflow publishes documentation from `main`.
+
+To rehearse packaging locally, use x86-64 GNU/Linux with Rust 1.90.0, a C compiler, Python 3.11 or newer for reading the manifests, and uv. From the repository root run the following for the current 0.1.0 manifests.
+
+```sh
+RUSTUP_TOOLCHAIN=1.90.0 ./sdk/scripts/package-release.sh v0.1.0
+cd sdk/target/dist/v0.1.0
+sha256sum --check SHA256SUMS
+```
+
+To check the Rust consumer locally, run `RUSTUP_TOOLCHAIN=1.90.0 ./sdk/scripts/test-git-consumer.sh` from the repository root. Cargo resolves the current **commit**, so run this check after committing candidate changes in your rehearsal checkout.
+
+The tag argument checks the intended version. Omit it to package the version declared by the workspace. Run the [provider gym](run-the-provider-gym.md) to exercise the live contracts locally. Maintainers can also run `sdk/scripts/gate.sh` with the local bounded mutation tooling for the longer mutation sweep.
+
+## Prepare the release commit
+
+1. Set the same stable `MAJOR.MINOR.PATCH` version in `sdk/Cargo.toml` under `workspace.package` and in `sdk/bindings/python/pyproject.toml` under `project`.
+2. Refresh the lockfiles for the SDK and the standalone Cloudflare fixture using the commands below. Review the lockfile changes with the version bump and keep the C header and Python binding in sync with the ABI.
+3. Merge the reviewed changes after all three checks pass. The checks can be required in the repository’s `main` branch rules. A repository administrator can restrict creation, movement, and deletion of `v*` tags to release maintainers.
+
+From the repository root, Cargo can refresh the local package versions while retaining the existing dependency selections.
+
+```sh
+cargo metadata --format-version 1 --manifest-path sdk/Cargo.toml >/dev/null
+cargo metadata --format-version 1 --manifest-path sdk/scripts/fixtures/cloudflare/Cargo.toml >/dev/null
+```
+
+## Create the draft and publish
+
+Tag the reviewed commit using `v` followed by the exact SDK version. For example, to ship 0.1.0 from the current reviewed `origin/main`, inspect the commit before pushing its tag.
+
+```sh
+git fetch origin main
+git show --no-patch --oneline origin/main
+git tag -a v0.1.0 origin/main -m "VEIL 0.1.0"
+git push origin refs/tags/v0.1.0
+```
+
+GitHub reruns all three checks at the tag. A version mismatch or a failing check blocks the draft. After they pass, the draft job downloads the tested archive, verifies its SHA-256 checksum, confirms the tag still points to the tested commit, and attaches the archive and manifest using its repository-scoped `contents: write` permission. The draft job runs without checking out or executing project code. [GitHub CLI release creation](https://cli.github.com/manual/gh_release_create)
+
+Open **Releases**, review the draft notes and both assets, and select **Publish release**. For a transient test failure, rerun the failed jobs at the same tag. If an upload was interrupted after draft creation, download **verified-linux-bundle** from that tag run, check the checksum, and finish attaching those two files in the draft editor. For a code correction after publication, ship a new patch version.
+
+## Use the published files
+
+A Rust application can depend on a published tag in its own `Cargo.toml`. For example, once `v0.1.0` is published, use the following dependency entry.
+
+```toml
+[dependencies]
+veil = { git = "https://github.com/copyleftdev/veil-sdk.git", tag = "v0.1.0" }
+```
+
+C and Python users on x86-64 GNU/Linux can download the archive and `SHA256SUMS` into one directory. The hosted binary is built on Ubuntu 24.04. On other platforms build `veil-ffi` from the tagged source.
+
+```sh
+sha256sum --check SHA256SUMS
+tar -xzf veil-ffi-0.1.0-x86_64-unknown-linux-gnu.tar.gz
+cd veil-ffi-0.1.0-x86_64-unknown-linux-gnu
+python3 -c 'import veil; print(veil.abi_version())'
+```
+
+The example prints `1` for ABI version 1. Open the bundled `README.md` to run a field classification from your application directory in Python or compile `examples/classify.c` against the same library. C headers live under `include/`. The shared library sits beside the Python wrapper under `veil/`. The wrapper finds the library there automatically.

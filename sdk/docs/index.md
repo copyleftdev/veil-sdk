@@ -1,0 +1,58 @@
+<section class="hero" markdown="1">
+<div class="intro" markdown="1">
+
+# Let the model choose the field. Keep the value private.
+
+A browser agent can look up a support case, track a shipment, or sign in to a supplier portal. The model chooses the field. Your application defines which values are private, and VEIL checks where each one may be filled.
+
+[Explore the architecture](architecture.md) [Run a local fill](quickstart.md)
+
+</div>
+<figure class="plate" markdown="1">
+
+![Three layers of a fill. The model sees a field, the worker checks its grant, and the approved browser field receives the value.](assets/handoff.svg)
+
+<figcaption><span>Protected fill</span><strong data-phase>Value released to the field</strong></figcaption>
+<div class="film-controls" hidden>
+<button type="button" data-replay>Replay</button>
+<label for="fill-progress">Scrub the fill</label>
+<input id="fill-progress" type="range" min="0" max="100" value="100">
+</div>
+</figure>
+</section>
+
+<section class="proof" markdown="1">
+<div markdown="1">
+
+## What crossed the boundary?
+
+In the SDK example, a scripted judge selects the Case reference field in a support portal. The example records every request shown to the judge and every action passed to an in-memory browser adapter. You can inspect both sides of the handoff in a single run.
+
+[Reproduce this result](quickstart.md#try-one-fill-locally)
+
+</div>
+<div class="terminal" markdown="1">
+
+**05_worker** · local example
+
+```text
+outcome                     : Ok(Done)
+the model ever saw the secret: false
+the value reached the field  : true
+```
+
+</div>
+</section>
+
+## What does your agent need to do?
+
+| Workflow | How to use VEIL |
+| --- | --- |
+| Look up a support case | Register the case reference and approve the search form. Check that the adapter received the reference and the judge never saw it. [Run the case lookup](quickstart.md#try-one-fill-locally) |
+| Read dispatch notes | Withhold a private lot number wherever it appears in the projected request. Check that a similar public product code stays readable. [Define a value pattern](sensitivity-policy.md#choose-how-to-recognize-a-value) |
+| Work with research records | Mark the participant alias field as sensitive. Inspect the judge’s instructions for copies of its value. [Test a field rule](sensitivity-policy.md#verify-a-custom-rule-with-the-python-binding) |
+| Sign in to a supplier portal | Register a reference to a password in a vault and authorize a fill into the approved sign-in form. [Connect a secret provider](register-a-provider.md) |
+
+For healthcare integrations, the [PHI case study](medical-phi.md) shows which synthetic identifiers the tests cover and what a combination of displayed fields can reveal.
+
+Use the Rust SDK to run the worker, or call the privacy core from Python or C. [Use VEIL in your application](quickstart.md#use-veil-in-your-application) · [Run the provider gym](run-the-provider-gym.md)

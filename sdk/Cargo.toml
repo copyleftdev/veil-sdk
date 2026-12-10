@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = [
+  "crates/veil-policy",
+  "crates/veil-grant",
+  "crates/veil-projection",
+  "crates/veil-vault",
+  "crates/veil-adapter",
+  "crates/veil-worker",
+  "crates/veil",
+  "crates/veil-adapter-cdp",
+  "crates/veil-ffi",
+  "crates/veil-gym",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+too_many_lines = "allow"
+doc_markdown = "allow"

@@ -1,0 +1,27 @@
+[package]
+name = "veil"
+description = "VEIL: a decision model chooses a browser action without receiving the sensitive values needed to carry it out. The one crate a consumer depends on."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+cloudflare-workers = ["veil-vault/cloudflare-workers"]
+provider-cli = ["veil-vault/provider-cli"]
+
+[dependencies]
+veil-policy = { path = "../veil-policy" }
+veil-grant = { path = "../veil-grant" }
+veil-projection = { path = "../veil-projection" }
+veil-vault = { path = "../veil-vault" }
+veil-adapter = { path = "../veil-adapter" }
+veil-worker = { path = "../veil-worker" }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros"] }
+serde_json = "1"
+
+[lints]
+workspace = true

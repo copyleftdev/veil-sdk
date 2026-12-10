@@ -1,0 +1,15 @@
+node_modules/
+experiments/*/artifacts/
+target/
+crates/*/target/
+experiments/*/e02a/target/
+experiments/*/*/target/
+mutants.out/
+mutants.out.old/
+**/mutants.out/
+**/mutants.out.old/
+game/
+.playwright-mcp/
+.fastembed_cache/
+__pycache__/
+*.pyc

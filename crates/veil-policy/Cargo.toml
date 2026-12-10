@@ -1,0 +1,28 @@
+[package]
+name = "e07-policy"
+description = "VEIL's sensitivity DSL and k-anonymity set check: declare what is sensitive, derive the treatment, and test the combination the per-field types cannot see."
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+publish = false
+
+[lib]
+name = "veil_policy"
+
+[workspace]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+
+[dev-dependencies]
+proptest = "1"
+serde_json = "1"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"

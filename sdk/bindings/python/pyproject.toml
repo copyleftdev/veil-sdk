@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "veil"
+version = "0.1.0"
+description = "A decision model chooses a browser action without receiving the sensitive values needed to carry it out. ctypes binding over the veil-ffi C ABI."
+requires-python = ">=3.9"
+license = { text = "MIT OR Apache-2.0" }
+
+[tool.setuptools]
+packages = ["veil"]
+
+# The native library (libveil_ffi.so) must be built with `cargo build -p veil-ffi --release` and
+# either vendored into the `veil/` package directory or pointed to by VEIL_FFI_LIB. A full binary
+# wheel (bundling the .so per platform) is a later packaging step; this package is pure Python.

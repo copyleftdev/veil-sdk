@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#31253d">
+  <meta name="description" content="{{ config.site_description | e }}">
+  <title>{% if page and not page.is_homepage %}{{ page.title | e }} · {% endif %}VEIL{% if page and page.is_homepage %} · Private browser fills{% endif %}</title>
+  <link rel="icon" href="{{ 'assets/mark.svg' | url }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ 'assets/site.css' | url }}">
+{% if page and (page.is_homepage or page.url == 'architecture/') %}
+  <script defer src="{{ 'assets/motion.js' | url }}"></script>
+  {% endif %}
+{% if page and page.url.startswith('architecture/') and page.url != 'architecture/' %}
+  <script defer src="{{ 'assets/source.js' | url }}"></script>
+  {% endif %}
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="mast"><div class="shell mast-inner">
+  <a class="wordmark" href="{{ '.' | url }}" aria-label="VEIL home"><img src="{{ 'assets/mark.svg' | url }}" alt="">VEIL</a>
+  <nav aria-label="Primary">
+    {% for item in nav.pages[:3] %}<a href="{{ item.url | url }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}
+    <a class="git" href="{{ config.repo_url }}">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</div></header>
+<div class="shell {% if page and page.is_homepage %}landing{% else %}reader{% endif %}">
+  <main id="content" tabindex="-1">{% block content %}{% if page and page.url.startswith('architecture/') and page.url != 'architecture/' %}<nav class="component-back" aria-label="Parent page"><a href="{{ 'architecture/' | url }}#find-the-implementation">← Architecture components</a><a href="#read-the-source">Read the source ↓</a></nav>{% endif %}{{ page.content }}{% endblock %}</main>
+  {% if not page or not page.is_homepage %}
+  <aside class="contents" aria-label="Documentation navigation">
+    <p>SDK guide</p>
+    <nav aria-label="Guide pages">{% for item in nav %}{% if item.is_section %}
+      <details class="component-nav"{% if item.active %} open{% endif %}><summary>{{ item.title }}</summary>
+      {% for child in item.children %}<a href="{{ child.url | url }}"{% if child.active %} aria-current="page"{% endif %}>{{ child.title }}</a>{% endfor %}
+      </details>
+    {% elif not loop.first %}<a href="{{ item.url | url }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.title }}</a>{% endif %}{% endfor %}</nav>
+    <form role="search" action="{{ 'search.html' | url }}"><input aria-label="Search the guide" name="q" placeholder="Search the guide…" type="search"></form>
+  </aside>
+  {% endif %}
+</div>
+<footer><div class="shell"><a class="foot-name" href="{{ '.' | url }}">VEIL</a><a href="{{ 'architecture/' | url }}">Architecture</a><a href="{{ 'quickstart/' | url }}">Quickstart</a><a href="{{ config.repo_url }}">Source on GitHub ↗</a></div></footer>
+{% if not page %}
+<script>var base_url = {{ base_url | tojson }};</script>
+<script defer src="{{ 'js/jquery-2.1.1.min.js' | url }}"></script>
+<script defer src="{{ 'search/main.js' | url }}"></script>
+{% endif %}
+</body></html>

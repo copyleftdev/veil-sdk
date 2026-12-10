@@ -1,0 +1,5 @@
+mddocs==1.0.4
+setuptools==80.9.0
+Markdown==3.3.7
+Jinja2==3.0.3
+pymdown-extensions==9.11

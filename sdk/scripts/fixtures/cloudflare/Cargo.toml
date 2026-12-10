@@ -1,0 +1,16 @@
+[workspace]
+
+[package]
+name = "veil-cloudflare-contract"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+veil-vault = { path = "../../../crates/veil-vault", features = ["cloudflare-workers"] }
+veil-grant = { path = "../../../crates/veil-grant" }
+wasm-bindgen = "=0.2.108"
+wasm-bindgen-futures = "=0.4.58"

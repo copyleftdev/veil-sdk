@@ -1,0 +1,89 @@
+# Browser adapter
+
+A fill crosses the browser boundary twice. First the worker asks where the value would go. Later it asks the adapter to write the released value. The adapter trait gives these operations different inputs and error paths.
+
+## Observe a control
+
+`CdpAdapter::attach` installs instrumentation for new documents. `observe` evaluates the observation script and deserializes its result into ordered JSON. The script assigns an element a numeric index and keeps a page-local association between that index and the DOM node. Reobserving a connected element can reuse its index. For password inputs, the observation reports whether the field contains a value.
+
+## Measure the effective destination
+
+`measure_sink(field)` looks up the named control and reads its owning form. The selected submit control can override the form’s method and action. The script resolves the effective URL against the document base and records page origin, field origin, method, action origin, and a structural page digest. A missing field yields `FieldNotFound`. A present field whose destination cannot be established can yield a measurement with `sink_verified = false`. These reach different branches in the worker. [Grant decisions](grant.md)
+
+An optional dynamic measurement can supply additional evidence when the static measurement is inconclusive. It is off at attachment. A client-side result leaves the network sink unverified. Transport errors and malformed measurements propagate as adapter failures.
+
+## Execute the chosen action
+
+`execute` passes a serialized `Action` to the page. The action script resolves its numeric index in the observation cache. For a fill it sets the value and dispatches input and change events. A missing cached node produces an unsuccessful action result. The worker has already received the released value at this point. Adapter implementers must preserve the association between the measured field and the indexed execution target. [Worker dispatch](worker.md#dispatch-a-fill)
+
+## Check the implementation
+
+From `sdk/`, run `cargo test --locked -p veil-adapter-cdp --test adapter`. The mock transport covers missing fields, malformed or refused actions, and static and dynamic measurements. The [provider gym](../run-the-provider-gym.md) checks the resulting field through a second connection to Chrome.
+
+## Read the source
+
+<details id="adapter-boundary" class="source-file" data-symbols="trait Adapter|struct SinkMeasurement" markdown="1">
+<summary>Adapter boundary · <code>lib.rs</code></summary>
+
+[Open sdk/crates/veil-adapter/src/lib.rs on GitHub](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/crates/veil-adapter/src/lib.rs)
+
+````rust
+--8<-- "sdk/crates/veil-adapter/src/lib.rs"
+````
+
+</details>
+
+<details id="chromium-implementation" class="source-file" data-symbols="fn attach|fn observe|fn measure_sink|fn execute" markdown="1">
+<summary>Chromium implementation · <code>lib.rs</code></summary>
+
+[Open sdk/crates/veil-adapter-cdp/src/lib.rs on GitHub](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/crates/veil-adapter-cdp/src/lib.rs)
+
+````rust
+--8<-- "sdk/crates/veil-adapter-cdp/src/lib.rs"
+````
+
+</details>
+
+<details id="control-observation" class="source-file" data-symbols="const handle|const name|const elements" markdown="1">
+<summary>Control observation · <code>observe.js</code></summary>
+
+[Open sdk/crates/veil-adapter-cdp/src/js/observe.js on GitHub](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/crates/veil-adapter-cdp/src/js/observe.js)
+
+````javascript
+--8<-- "sdk/crates/veil-adapter-cdp/src/js/observe.js"
+````
+
+</details>
+
+<details id="destination-measurement" class="source-file" data-symbols="const byName|const rawAction|const struct" markdown="1">
+<summary>Destination measurement · <code>measure.js</code></summary>
+
+[Open sdk/crates/veil-adapter-cdp/src/js/measure.js on GitHub](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/crates/veil-adapter-cdp/src/js/measure.js)
+
+````javascript
+--8<-- "sdk/crates/veil-adapter-cdp/src/js/measure.js"
+````
+
+</details>
+
+<details id="action-execution" class="source-file" data-symbols="const el|const setter" markdown="1">
+<summary>Action execution · <code>act.js</code></summary>
+
+[Open sdk/crates/veil-adapter-cdp/src/js/act.js on GitHub](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/crates/veil-adapter-cdp/src/js/act.js)
+
+````javascript
+--8<-- "sdk/crates/veil-adapter-cdp/src/js/act.js"
+````
+
+</details>
+
+<details id="devtools-transport" class="source-file" data-symbols="fn launch|fn connect" markdown="1">
+<summary>DevTools transport · <code>ws.rs</code></summary>
+
+[Open sdk/crates/veil-adapter-cdp/src/ws.rs on GitHub](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/crates/veil-adapter-cdp/src/ws.rs)
+
+````rust
+--8<-- "sdk/crates/veil-adapter-cdp/src/ws.rs"
+````
+
+</details>

@@ -1,0 +1,33 @@
+[package]
+name = "veil-vault"
+description = "Grant-gated custody of protected values: a value is released only when its grant authorizes the live observation."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+provider-cli = ["dep:tokio", "dep:serde_json", "dep:base64"]
+cloudflare-workers = ["getrandom/js", "dep:js-sys", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:send_wrapper"]
+
+[dependencies]
+base64 = { version = "0.22", optional = true }
+tokio = { version = "1", features = ["process", "time"], optional = true }
+serde_json = { workspace = true, optional = true }
+veil-grant = { path = "../veil-grant" }
+getrandom = "0.2"
+zeroize = { version = "1", features = ["derive"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = { version = "0.3", optional = true }
+wasm-bindgen = { version = "0.2", optional = true }
+wasm-bindgen-futures = { version = "0.4", optional = true }
+send_wrapper = { version = "0.6", features = ["futures"], optional = true }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt"] }
+proptest = "1"
+
+[lints]
+workspace = true
