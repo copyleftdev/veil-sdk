@@ -52,14 +52,20 @@ jobs:
   gym:
     name: Browser and provider contracts
     runs-on: ubuntu-24.04
-    env:
-      VEIL_CHROME: /usr/bin/google-chrome
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+      - name: Install the Chromium build used by the browser gym
+        run: |
+          uv run --isolated --with playwright==1.65.3 playwright install --no-shell chromium
+          uv run --isolated --with playwright==1.65.3 python - <<'PYTHON' >> "$GITHUB_ENV"
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as browser:
+              print(f"VEIL_CHROME={browser.chromium.executable_path}")
+          PYTHON
       - run: cargo install --locked wasm-bindgen-cli --version 0.2.108
       - run: cargo test --locked --manifest-path sdk/Cargo.toml -p veil-gym --features browser --test browser
       - run: ./sdk/scripts/provider_gym.sh
