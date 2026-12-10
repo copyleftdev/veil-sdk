@@ -50,6 +50,8 @@
   {% endif %}
   <link rel="sitemap" type="application/xml" href="{{ config.site_url }}sitemap.xml">
   <link rel="icon" href="{{ 'assets/mark.svg' | url }}" type="image/svg+xml">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ 'assets/type/instrumentserif.woff2' | url }}">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ 'assets/type/dmsans.woff2' | url }}">
   <link rel="stylesheet" href="{{ 'assets/site.css' | url }}">
 {% if page and (page.is_homepage or page.url == 'architecture/') %}
   <script defer src="{{ 'assets/motion.js' | url }}"></script>

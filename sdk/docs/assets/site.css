@@ -1,5 +1,5 @@
-@font-face{font-family:"Instrument Serif";src:url(type/instrumentserif.woff2) format("woff2");font-style:normal;font-display:swap}
-@font-face{font-family:"DM Sans";src:url(type/dmsans.woff2) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:"Instrument Serif";src:url(type/instrumentserif.woff2) format("woff2");font-style:normal;font-display:optional}
+@font-face{font-family:"DM Sans";src:url(type/dmsans.woff2) format("woff2");font-weight:400 700;font-display:optional}
 :root{
   --paper:#faf8f2;--ink:#33263c;--muted:#655e67;--violet:#624875;--tint:#ece4f0;
   --copper:#985121;--rule:#d7cfd5;--display:"Instrument Serif",Georgia,serif;
@@ -77,6 +77,11 @@ footer{margin-top:3rem;border-top:1px solid var(--rule)}footer .shell{min-height
 
 /* The plates open once. Readers can replay the sequence or inspect a single instant. */
 .plate svg, .signal svg, .signal img { display:block; width:100%; height:auto }
+.plate img, .plate svg { aspect-ratio:560 / 422 }
+.signal img, .signal svg { aspect-ratio:490 / 274 }
+@media (scripting:enabled) {
+  .plate .film-controls[hidden] { display:flex !important; visibility:hidden }
+}
 .plate figcaption, .signal figcaption { display:flex; gap:.6rem 1rem; flex-wrap:wrap; justify-content:space-between; align-items:baseline }
 .plate figcaption strong { color:var(--ink) }
 .film-controls, .signal-controls { display:flex; align-items:center; gap:.7rem; padding:.6rem 1.2rem }
