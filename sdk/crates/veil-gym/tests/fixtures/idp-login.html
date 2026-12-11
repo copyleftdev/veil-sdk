@@ -1,0 +1,25 @@
+<!doctype html>
+<title>Gym identity provider</title>
+<form>
+  <input type="email" name="email" aria-label="Email">
+  <button type="submit">Continue</button>
+</form>
+<script>
+  document.addEventListener("submit", event => {
+    event.preventDefault();
+    const form = event.target;
+    if (form.elements.email) {
+      const password = document.createElement("input");
+      password.type = "password";
+      password.name = "password";
+      password.setAttribute("aria-label", "Password");
+      form.elements.email.replaceWith(password);
+      form.querySelector("button").textContent = "Sign in";
+      return;
+    }
+    fetch("{{AUTH_ORIGIN}}/session", {
+      method: "POST",
+      body: form.elements.password.value
+    }).catch(() => {});
+  });
+</script>

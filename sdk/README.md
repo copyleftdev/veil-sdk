@@ -58,9 +58,13 @@ pair exact ASCII inputs with published hexadecimal outputs. Run
 ## Browser gym
 
 Run `cargo test -p veil-gym --features browser --test browser` from `sdk/` to exercise
-the dynamic sink probe against two loopback origins in headless Chrome. The cases check
+the dynamic sink probe against local fixtures in headless Chrome. The cases check
 same-origin navigation with landing-page traffic, cross-origin restoration, and preservation
-of unsaved edits. Set `VEIL_CHROME` to your Chrome executable or use a Playwright Chromium
+of unsaved edits. The identity-provider cases follow two HTTP redirects, advance from email
+to password in place, and exercise a JavaScript submit handler. The approved provider's
+field receives the synthetic password after one vault read. On an unexpected origin, the
+same form stays empty and the vault read count stays at zero.
+Set `VEIL_CHROME` to your Chrome executable or use a Playwright Chromium
 installation. The default `cargo test -p veil-gym` runs the scripted Tower and seed sweep.
 
 Run `python3 scripts/browser_canary.py` from `sdk/` to check the gym itself. The runner
