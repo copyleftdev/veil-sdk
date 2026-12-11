@@ -122,3 +122,6 @@ async fn cross_origin_navigation_returns_to_the_starting_form() {
 async fn a_submit_that_stays_put_preserves_unsaved_edits() {
     run_case("/stay").await;
 }
+
+#[path = "browser/idp.rs"]
+mod idp;
