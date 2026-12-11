@@ -24,6 +24,9 @@ serde_json = { workspace = true }
 tokio = { version = "1", features = ["rt", "macros"] }
 
 [dev-dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
 hmac = "0.12"
 sha2 = "0.10"
 

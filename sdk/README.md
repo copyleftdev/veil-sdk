@@ -55,6 +55,18 @@ The [cryptographic vectors](crates/veil-gym/tests/fixtures/known_answers.tsv)
 pair exact ASCII inputs with published hexadecimal outputs. Run
 `cargo test -p veil-gym --test crypto_vectors` to verify the published SHA-256 and HMAC-SHA-256 digests. Both suites use local copies of the fixtures.
 
+## Ticket-note tool gym
+
+Run `cargo test --locked -p veil-gym --test ticket_note` from `sdk/`. A scripted model
+requests a support-ticket note. A gym-only adapter uses the SDK vault to authorize the
+prepared HTTP request, then sends it to a loopback service. Two tenants share ticket
+number 42. The service accepts writes to either tenant with the same synthetic credential.
+
+The approved call reads the credential once and adds exactly one note. Changing just the
+tenant, ticket number, or note text must leave every ticket unchanged, with zero credential
+reads and zero HTTP requests. Each test records the model's inputs and checks that the
+credential stays out of them. [Runnable cases](crates/veil-gym/tests/ticket_note.rs)
+
 ## Browser gym
 
 Run `cargo test -p veil-gym --features browser --test browser` from `sdk/` to exercise
