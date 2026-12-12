@@ -67,7 +67,7 @@ In the repository’s **Settings → Pages**, select **GitHub Actions** as the b
 
 The shared template lives in `sdk/docs-theme/`. The VEIL mark, diagrams, self-hosted fonts, and palette live in `sdk/docs/assets/`. Violet identifies information available to the judge. Copper identifies the protected value. Label both in diagrams so readers can follow the paths without relying on color.
 
-On the architecture page, each VEIL check icon links to the named assertion and its reproduction command. Update the dated result after rerunning the provider gym. The four provider marks identify their adapters. The artwork comes from the [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/), [Google Cloud Secret Manager console icon](https://cloud.google.com/icons), [OpenBao artwork](https://github.com/openbao/artwork), and [Cloudflare Secrets Store icon](https://github.com/cloudflare/cloudflare-docs/blob/production/src/icons/secrets-store.svg).
+On the architecture page, each VEIL check icon links to the named assertion and its reproduction command. Update the dated result after rerunning the provider gym. The provider marks identify their adapters. The artwork comes from the [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/), [Google Cloud Secret Manager console icon](https://cloud.google.com/icons), [HashiCorp Flight Vault icon](https://github.com/hashicorp/design-system/blob/329ce151fb2cef87429bfa159d1e0a56d07d7d49/packages/flight-icons/svg-original/vault-color-24.svg), [OpenBao artwork](https://github.com/openbao/artwork), and [Cloudflare Secrets Store icon](https://github.com/cloudflare/cloudflare-docs/blob/production/src/icons/secrets-store.svg).
 
 ## Maintain a component walkthrough
 

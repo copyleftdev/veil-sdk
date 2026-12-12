@@ -1,6 +1,14 @@
 //! Run via scripts/provider_gym.sh with local services and synthetic credentials.
 #![cfg(feature = "providers")]
-use std::convert::Infallible;
+use std::{
+    convert::Infallible,
+    future::Future,
+    pin::Pin,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+};
 use veil_adapter::Adapter;
 use veil_adapter_cdp::{
     Cdp, CdpAdapter,
@@ -9,8 +17,8 @@ use veil_adapter_cdp::{
 use veil_grant::{Lease, Method, Sink, Subject};
 use veil_projection::{Json, Projection, Vocabulary};
 use veil_vault::{
-    Denied, SecretSource, Vault,
-    providers::{AwsSecret, BaoSecret, GcpSecret},
+    Denied, ProviderError, Secret, SecretSource, Vault,
+    providers::{AwsSecret, BaoSecret, GcpSecret, VaultKv2Secret},
 };
 use veil_worker::{Decision, Goal, Judge, Outcome, Worker, WorkerError};
 
@@ -33,18 +41,37 @@ impl Judge for FillThenFinish {
                 .contains("fixture-password")
         );
         self.0 = !self.0;
-        if !self.0 {
-            Ok(Decision::Done)
-        } else {
+        if self.0 {
             Ok(Decision::Fill {
                 handle: 0,
                 field: "Password".into(),
             })
+        } else {
+            Ok(Decision::Done)
         }
     }
 }
 
+struct CountReads<S> {
+    source: S,
+    count: Arc<AtomicUsize>,
+}
+
+impl<S: SecretSource> SecretSource for CountReads<S> {
+    fn read(&self) -> Pin<Box<dyn Future<Output = Result<Secret, ProviderError>> + Send + '_>> {
+        self.count.fetch_add(1, Ordering::Relaxed);
+        self.source.read()
+    }
+}
+
 async fn check_fill(source: impl SecretSource + 'static) {
+    check_delivery(source, Ok("fixture-password-v1")).await;
+}
+
+async fn check_delivery(
+    source: impl SecretSource + 'static,
+    expected: Result<&str, ProviderError>,
+) {
     require_fixture();
     let browser = Chrome::launch(0).unwrap();
     let mut observer = WsCdp::connect(&browser.ws_url).await.unwrap();
@@ -62,10 +89,14 @@ async fn check_fill(source: impl SecretSource + 'static) {
         member: "gym".into(),
     };
     let mut vault = Vault::new();
+    let reads = Arc::new(AtomicUsize::new(0));
     let handle = vault.register_source(
         "PASSWORD",
         subject.clone(),
-        source,
+        CountReads {
+            source,
+            count: reads.clone(),
+        },
         Sink {
             field: "Password".into(),
             origin: measured.page_origin,
@@ -89,14 +120,24 @@ async fn check_fill(source: impl SecretSource + 'static) {
         Goal::FillForm,
     )
     .filling("Password", handle);
-    assert_eq!(worker.run(3).await.unwrap(), Outcome::Done);
-    assert_eq!(
-        observer
-            .eval("document.querySelector('input').value".into())
-            .await
-            .unwrap(),
-        "fixture-password-v1"
-    );
+    assert_eq!(reads.load(Ordering::Relaxed), 0);
+    let result = worker.run(3).await;
+    assert_eq!(reads.load(Ordering::Relaxed), 1);
+    let field = observer
+        .eval("document.querySelector('input').value".into())
+        .await
+        .unwrap();
+    match expected {
+        Ok(value) => {
+            assert_eq!(result.unwrap(), Outcome::Done);
+            assert_eq!(field, value);
+        }
+        Err(error) => {
+            assert!(matches!(result, Err(WorkerError::Provider(actual)) if actual == error));
+            assert_eq!(field, "");
+            return;
+        }
+    }
     assert!(matches!(
         worker.run(1).await,
         Err(WorkerError::Denied {
@@ -104,6 +145,43 @@ async fn check_fill(source: impl SecretSource + 'static) {
             ..
         })
     ));
+    assert_eq!(reads.load(Ordering::Relaxed), 1);
+}
+
+fn vault_password() -> VaultKv2Secret {
+    VaultKv2Secret {
+        mount: "secret".into(),
+        path: "veil".into(),
+        field: "password".into(),
+        version: None,
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires isolated services from provider_gym.sh"]
+async fn hashicorp_vault_versions_to_browser() {
+    require_fixture();
+    let mut source = vault_password();
+    assert_eq!(source.read().await.unwrap().expose(), "fixture-password-v2");
+    source.version = std::num::NonZeroU64::new(1);
+    check_fill(source).await;
+}
+
+#[tokio::test]
+#[ignore = "requires isolated services from provider_gym.sh"]
+async fn hashicorp_vault_failed_reads_leave_field_empty() {
+    for field in ["missing", "counter"] {
+        let source = VaultKv2Secret {
+            field: field.into(),
+            ..vault_password()
+        };
+        check_delivery(source, Err(ProviderError::InvalidValue)).await;
+    }
+    let denied = VaultKv2Secret {
+        path: "restricted".into(),
+        ..vault_password()
+    };
+    check_delivery(denied, Err(ProviderError::Unavailable)).await;
 }
 
 #[tokio::test]

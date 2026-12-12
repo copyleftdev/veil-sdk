@@ -15,6 +15,7 @@ The browser SDK uses this contract to fill a field. The protocol gym uses the sa
 
 [![](assets/trust/aws-secrets-manager.svg) AWS Secrets Manager](#aws-secrets-manager)
 [![](assets/trust/google-secret-manager.svg) Google Cloud Secret Manager](#google-cloud-secret-manager)
+[![](assets/trust/hashicorp-vault.svg) HashiCorp Vault KV v2](#hashicorp-vault-kv-v2)
 [![](assets/trust/openbao.svg) OpenBao KV v2](#openbao-kv-v2)
 [![](assets/trust/cloudflare-secrets-store.svg) Cloudflare secrets](#cloudflare-secrets)
 
@@ -146,8 +147,8 @@ The provider identity determines which secret the adapter can read. The grant co
 
 <div class="run-receipt" markdown="1">
 
-**Local gym run · 10 December 2026**  
-Five native provider tests passed inside the first pytest suite. The second suite passed the Cloudflare Worker contract. [Reproduce this run](run-the-provider-gym.md#run-both-suites)
+**Local gym run · 12 December 2026**<br>
+Seven native provider tests passed inside the first pytest suite. The second suite passed the Cloudflare Worker contract. [Reproduce this run](run-the-provider-gym.md#run-both-suites)
 
 </div>
 
@@ -168,6 +169,15 @@ Five native provider tests passed inside the first pytest suite. The second suit
 **Authority.** The CLI identity needs `secretmanager.versions.access` on the selected secret version.
 
 **Gym evidence.** The Google Cloud CLI reads from a local emulator. Chrome receives the pinned version. Separate assertions check UTF-8 with a trailing newline and rejection of a binary payload. [Inspect the adapter](architecture/providers.md#google-adapter) · [Google version access](https://cloud.google.com/secret-manager/docs/access-secret-version)
+
+</section>
+<section markdown="1">
+
+### HashiCorp Vault KV v2
+
+**Authority.** The worker’s Vault CLI identity needs read access to the KV v2 record. The grant separately controls where the selected field can go.
+
+**Gym evidence.** Vault 2.2.2 serves two revisions. A pinned grant delivers the first revision to Chrome after rotation. A second attempt makes zero additional source reads. A scoped token cannot deliver a value from a different record. [Inspect the adapter](architecture/providers.md#hashicorp-vault-adapter) · [Vault KV v2 read contract](https://developer.hashicorp.com/vault/api-docs/secret/kv/kv-v2#read-secret-version)
 
 </section>
 <section markdown="1">
@@ -221,7 +231,7 @@ Production IAM, KMS policies, regional endpoints, and account bindings require v
 | [Worker and judge](architecture/worker.md) | How does a decision become an action or a terminal outcome? |
 | [Grant kernel](architecture/grant.md) | Which mismatch is reported first, and when does the lease expire? |
 | [Vault custody](architecture/vault.md) | What happens to a single-use grant on each failure path? |
-| [Secret providers](architecture/providers.md) | How do AWS, Google Cloud, OpenBao, and Cloudflare resolve and decode values? |
+| [Secret providers](architecture/providers.md) | How do AWS, Google Cloud, HashiCorp Vault, OpenBao, and Cloudflare resolve and decode values? |
 | [SDK facade, C ABI, and Python](architecture/integration.md) | Who owns the session, the secret, and the memory returned to a binding? |
 | [Gym and experiments](architecture/evidence.md) | Which observation supports each claim, and where does the evidence stop? |
 

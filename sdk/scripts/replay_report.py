@@ -15,6 +15,7 @@ from xml.etree import ElementTree
 NATIVE_TESTS = {
     "OpenBao KV v2": ("openbao_pinned_version_to_browser", "OpenBao dev server"),
     "AWS Secrets Manager": ("aws_pinned_version_to_browser", "AWS CLI and Moto"),
+    "HashiCorp Vault KV v2": ("hashicorp_vault_versions_to_browser", "HashiCorp Vault 2.2.2 dev server"),
     "Google Cloud Secret Manager": ("google_versions_to_browser", "gcloud and local Secret Manager emulator"),
 }
 NATIVE_SUITE = "test_provider_contracts"

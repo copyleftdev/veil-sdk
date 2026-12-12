@@ -14,6 +14,7 @@ class ReplayReportTests(unittest.TestCase):
         self.assertEqual(providers["AWS Secrets Manager"]["replay"], "AlreadySpent")
         self.assertEqual(providers["OpenBao KV v2"]["status"], "unobserved")
         self.assertIsNone(providers["OpenBao KV v2"]["first_use"])
+        self.assertEqual(providers["HashiCorp Vault KV v2"]["status"], "unobserved")
 
     def test_partially_failed_suite_cannot_confirm_its_observations(self):
         rows = results("commit", {"aws_pinned_version_to_browser": "passed"},

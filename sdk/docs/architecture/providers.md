@@ -9,11 +9,12 @@ A provider implements `SecretSource::read` and returns a `Secret` or `ProviderEr
 
 ## Native execution
 
-All three native adapters construct a Tokio command and pass arguments directly to their CLI. The shared `read_json` helper closes stdin, discards stderr, and applies a 30-second timeout. Process launch and unsuccessful exit map to `Unavailable`. A timeout maps to `Timeout`. Invalid JSON maps to `InvalidValue`. A successful process can still return an unusable value.
+The native adapters construct a Tokio command and pass arguments directly to their CLI. The shared `read_json` helper closes stdin, discards stderr, and applies a 30-second timeout. Process launch and unsuccessful exit map to `Unavailable`. A timeout maps to `Timeout`. Invalid JSON maps to `InvalidValue`. A successful process can still return an unusable value.
 
 | Adapter | Selection and decoding | What to inspect on a successful exit with a bad value |
 | --- | --- | --- |
 | <span id="aws-adapter"></span>`AwsSecret` | Requests the JSON representation of `SecretString`. Supplies a version ID when configured. | The selected response must be a string. A JSON document stored inside that string remains a document string. |
+| <span id="hashicorp-vault-adapter"></span>`VaultKv2Secret` | Invokes `vault kv get` with a KV v2 mount, record path, and optional revision. Shares field selection with the OpenBao adapter. | The named field under `data.data` must exist and contain a string. |
 | <span id="openbao-adapter"></span>`BaoSecret` | Reads a KV v2 record by mount and path, optionally passing a positive revision. Takes the configured field under `data.data`. | Missing field or non-string value yields `InvalidValue`. |
 | <span id="google-adapter"></span>`GcpSecret` | Selects the numeric version or `latest`, with optional region. Reads `payload.data`, tries URL-safe then standard base64, and decodes UTF-8. | Absent or malformed payload, invalid base64, or non-UTF-8 bytes yields `InvalidValue`. |
 
@@ -27,7 +28,7 @@ From the repository root, run `./sdk/scripts/provider_gym.sh` on a prepared host
 
 ## Read the source
 
-<details id="native-cli-reads" class="source-file" data-symbols="fn read_json|impl SecretSource for AwsSecret|impl SecretSource for BaoSecret|impl SecretSource for GcpSecret" markdown="1">
+<details id="native-cli-reads" class="source-file" data-symbols="fn read_json|fn read_kv2|impl SecretSource for VaultKv2Secret|impl SecretSource for AwsSecret|impl SecretSource for BaoSecret|impl SecretSource for GcpSecret" markdown="1">
 <summary>Native CLI reads · <code>providers.rs</code></summary>
 
 [Open sdk/crates/veil-vault/src/providers.rs on GitHub](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/crates/veil-vault/src/providers.rs)

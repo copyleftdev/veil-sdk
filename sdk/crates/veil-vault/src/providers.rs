@@ -20,6 +20,16 @@ pub struct BaoSecret {
     pub version: Option<std::num::NonZeroU64>,
 }
 
+/// HashiCorp Vault KV v2 string field, read with the configured Vault CLI identity.
+/// Select a positive revision to pin the value, or omit it to follow rotation.
+#[derive(Debug)]
+pub struct VaultKv2Secret {
+    pub mount: String,
+    pub path: String,
+    pub field: String,
+    pub version: Option<std::num::NonZeroU64>,
+}
+
 async fn read_json(mut cmd: Command) -> Result<serde_json::Value, ProviderError> {
     cmd.kill_on_drop(true)
         .stdin(Stdio::null())
@@ -59,24 +69,49 @@ impl SecretSource for AwsSecret {
     }
 }
 
+async fn read_kv2(
+    client: &str,
+    mount: &str,
+    path: &str,
+    field: &str,
+    version: Option<std::num::NonZeroU64>,
+) -> Result<Secret, ProviderError> {
+    let mut cmd = Command::new(client);
+    cmd.args(["kv", "get", "-format=json"])
+        .arg(format!("-mount={mount}"));
+    if let Some(version) = version {
+        cmd.arg(format!("-version={version}"));
+    }
+    cmd.arg("--").arg(path);
+    let mut response = read_json(cmd).await?;
+    let value = response
+        .pointer_mut("/data/data")
+        .and_then(|record| record.get_mut(field))
+        .ok_or(ProviderError::InvalidValue)?;
+    string(value.take())
+}
+
 impl SecretSource for BaoSecret {
     fn read(&self) -> Pin<Box<dyn Future<Output = Result<Secret, ProviderError>> + Send + '_>> {
-        Box::pin(async {
-            let mut cmd = Command::new("bao");
-            cmd.args(["kv", "get", "-format=json"])
-                .arg(format!("-mount={}", self.mount));
-            if let Some(version) = self.version {
-                cmd.arg(format!("-version={version}"));
-            }
-            cmd.arg("--").arg(&self.path);
-            let mut response = read_json(cmd).await?;
-            let field = response
-                .get_mut("data")
-                .and_then(|d| d.get_mut("data"))
-                .and_then(|d| d.get_mut(&self.field))
-                .ok_or(ProviderError::InvalidValue)?;
-            string(field.take())
-        })
+        Box::pin(read_kv2(
+            "bao",
+            &self.mount,
+            &self.path,
+            &self.field,
+            self.version,
+        ))
+    }
+}
+
+impl SecretSource for VaultKv2Secret {
+    fn read(&self) -> Pin<Box<dyn Future<Output = Result<Secret, ProviderError>> + Send + '_>> {
+        Box::pin(read_kv2(
+            "vault",
+            &self.mount,
+            &self.path,
+            &self.field,
+            self.version,
+        ))
     }
 }
 

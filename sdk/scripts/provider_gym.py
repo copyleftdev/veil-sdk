@@ -62,6 +62,10 @@ def provider_env():
 
         bao = start("ghcr.io/openbao/openbao:2.7.3", "none", command=["server", "-dev"],
                     env={"BAO_DEV_ROOT_TOKEN_ID": root_token, "SKIP_SETCAP": "true"})
+        vault_root_token = secrets.token_hex(24)
+        vault = start("hashicorp/vault:2.2.2@sha256:dfa48c2fa2b0099ccb47681ec5c4804bf5aec9d6879ecfee07ad4b92a5427ad6",
+                      "none", command=["server", "-dev"],
+                      env={"VAULT_DEV_ROOT_TOKEN_ID": vault_root_token, "SKIP_SETCAP": "true"})
         moto = start("motoserver/moto:5.2.7", "none")
         aws = start("public.ecr.aws/aws-cli/aws-cli:2.27.41", f"container:{moto}",
                     entrypoint="/bin/sleep", command=["infinity"], env={
@@ -79,10 +83,12 @@ def provider_env():
                        })
         client_wrapper(workspace, "gcloud", f"{gcloud} gcloud")
         client_wrapper(workspace, "bao", f"-e BAO_ADDR=http://127.0.0.1:8200 -e BAO_TOKEN {bao} bao")
+        client_wrapper(workspace, "vault", f"-e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN {vault} vault")
         client_wrapper(workspace, "aws", f"{aws} aws")
         local_env = {"PATH": f'{workspace}{os.pathsep}{os.environ["PATH"]}',
                      "TMPDIR": str(workspace), "BAO_TOKEN": root_token}
-        env = {**os.environ, **local_env}
+        env = {**os.environ, **local_env, "VAULT_TOKEN": vault_root_token}
+        wait_for_client(["vault", "status"], env)
         wait_for_client(["bao", "status"], env)
         wait_for_client(["aws", "secretsmanager", "list-secrets"], env)
 
@@ -106,6 +112,8 @@ def provider_env():
         add_google_version("veil-encoding", bytes([255, 0]))
         for version in (1, 2):
             add_google_version("veil-fixture", f"fixture-password-v{version}".encode())
+            seed("vault", "kv", "put", "-mount=secret", "veil", "-",
+                 stdin=json.dumps({"password": f"fixture-password-v{version}", "counter": version}))
             seed("bao", "kv", "put", "-mount=secret", "veil", f"password=fixture-password-v{version}")
         seed("aws", "secretsmanager", "create-secret", "--name", "veil-fixture",
              "--secret-string", "fixture-password-v1",
@@ -116,6 +124,11 @@ def provider_env():
              stdin='path "secret/data/veil" { capabilities = ["read"] }\n')
         local_env["BAO_TOKEN"] = seed("bao", "token", "create", "-policy=veil-fixture-read",
                                 "-field=token", "-ttl=5m").strip()
+        seed("vault", "kv", "put", "-mount=secret", "restricted", "password=fixture-password-restricted")
+        seed("vault", "policy", "write", "veil-fixture-read", "-",
+             stdin='path "secret/data/veil" { capabilities = ["read"] }\n')
+        local_env["VAULT_TOKEN"] = seed("vault", "token", "create", "-policy=veil-fixture-read",
+                                        "-field=token", "-ttl=20m").strip()
         yield {**local_env, "VEIL_PROVIDER_GYM": "1"}
 
 
