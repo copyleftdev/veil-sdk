@@ -218,7 +218,6 @@ pub fn vocabulary_key(shaped: &str) -> String {
     js_trim(&out).to_owned()
 }
 
-#[derive(Debug)]
 pub struct Projection {
     subject: Subject,
     handles: Handles,
@@ -230,6 +229,16 @@ pub struct Projection {
     /// (raw value, handle) pairs applied by `tokenize`, longest value first so a value that is a
     /// substring of another cannot shadow it.
     tokens: Vec<(String, String)>,
+}
+
+impl core::fmt::Debug for Projection {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Projection")
+            .field("form", &self.form)
+            .field("registered_tokens", &self.tokens.len())
+            .field("page_text_aware", &self.page_text_aware)
+            .finish_non_exhaustive()
+    }
 }
 
 fn tokens_from(subject: &Subject, handles: &Handles) -> Vec<(String, String)> {

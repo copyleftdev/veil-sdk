@@ -192,9 +192,9 @@ impl<C: Cdp> CdpAdapter<C> {
     pub async fn egress_report(&mut self) -> Result<EgressReport, CdpError<C::Error>> {
         let js = "(() => ({ requests: window.__veilEgress || [], blocked: (window.__veilGate && window.__veilGate.blocked) || [] }))()".to_owned();
         let value = self.cdp.eval(js).await.map_err(CdpError::Transport)?;
-        serde_json::from_value(value.clone()).map_err(|_| CdpError::BadResult {
+        serde_json::from_value(value).map_err(|_| CdpError::BadResult {
             what: "egress report",
-            value: value.to_string(),
+            value: "<redacted>".into(),
         })
     }
 
@@ -227,11 +227,10 @@ impl<C: Cdp> CdpAdapter<C> {
         };
         let js = render(MEASURE_JS);
         let value = self.cdp.eval(js).await.map_err(CdpError::Transport)?;
-        let raw: RawSink =
-            serde_json::from_value(value.clone()).map_err(|_| CdpError::BadResult {
-                what: "measurement",
-                value: value.to_string(),
-            })?;
+        let raw: RawSink = serde_json::from_value(value).map_err(|_| CdpError::BadResult {
+            what: "measurement",
+            value: "<redacted>".into(),
+        })?;
         if !raw.found {
             return Err(if handle.is_some() {
                 CdpError::FieldChanged
@@ -330,9 +329,9 @@ impl<C: Cdp + Send> Adapter for CdpAdapter<C> {
             .as_object_mut()
             .and_then(|v| v.remove("documentId"))
             .and_then(|id| id.as_str().map(str::to_owned));
-        serde_json::from_value(value.clone()).map_err(|_| CdpError::BadResult {
+        serde_json::from_value(value).map_err(|_| CdpError::BadResult {
             what: "observation",
-            value: value.to_string(),
+            value: "<redacted>".into(),
         })
     }
 
@@ -375,7 +374,12 @@ impl<C: Cdp + Send> Adapter for CdpAdapter<C> {
         } else {
             Err(CdpError::BadResult {
                 what: "action result",
-                value: value.to_string(),
+                value: match value.get("reason").and_then(serde_json::Value::as_str) {
+                    Some("stale handle") => "stale handle",
+                    Some("unknown op") => "unknown op",
+                    _ => "<redacted>",
+                }
+                .into(),
             })
         }
     }

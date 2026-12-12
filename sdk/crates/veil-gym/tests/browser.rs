@@ -128,3 +128,33 @@ mod idp;
 
 #[path = "browser/field_identity.rs"]
 mod field_identity;
+
+#[tokio::test]
+async fn evaluation_errors_keep_the_page_exception_out_of_diagnostics() {
+    let chrome = Chrome::launch(0).unwrap();
+    let mut cdp = WsCdp::connect(&chrome.ws_url).await.unwrap();
+    let marker = veil_vault::mint_handle("fixture");
+    let script = format!(
+        "throw new Error({})",
+        serde_json::to_string(&marker).unwrap()
+    );
+    let err = cdp.eval(script).await.unwrap_err();
+    for message in [err.to_string(), format!("{err:?}")] {
+        assert!(
+            !message.contains(&marker),
+            "page exception appeared in diagnostics"
+        );
+    }
+    let protocol_error = cdp
+        .navigate(format!("invalid fixture URL {marker}"))
+        .await
+        .unwrap_err();
+    for message in [protocol_error.to_string(), format!("{protocol_error:?}")] {
+        assert!(message.contains("Page.navigate"));
+        assert!(
+            !message.contains(&marker),
+            "protocol error repeated its private argument"
+        );
+    }
+    assert_eq!(cdp.eval("2+2".into()).await.unwrap(), 4);
+}
