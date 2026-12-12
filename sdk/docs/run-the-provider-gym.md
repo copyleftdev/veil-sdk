@@ -28,6 +28,12 @@ VEIL_CHROME=/usr/bin/google-chrome ./sdk/scripts/provider_gym.sh
 
 The runner starts disposable services, seeds two versions, and supplies isolated clients to the Rust tests. OpenBao reads use a scoped token. AWS and Google clients call local emulators. The Cloudflare suite runs the compiled vault inside Miniflare/workerd. The fixture supplies the identities and endpoints for all four providers. The fixture is defined in `sdk/scripts/provider_gym.py`.
 
+## Generate a replay report
+
+From the repository root, run `python3 sdk/scripts/replay_report.py` with the same prerequisites. Set `VEIL_CHROME` to record the browser version. The command runs the existing provider gym once and writes `provider-replay.md` and `provider-replay.json` under `sdk/target/replay-evidence/`. Each row identifies the fixture, its named test, the first-use observation, and the replay outcome. Use the commit in the report to reproduce its assertions.
+
+A native row requires a passing result from its named Rust test and the enclosing Python suite. The Cloudflare row uses the Worker contract result. A skipped or unobserved case leaves the run incomplete and the reporter exits nonzero. In CI, the browser and provider job shows the report in its summary. Successful runs also retain both files in the **provider-replay** artifact.
+
 ## Read the result
 
 Look for a Cargo summary with **five passed** and a final pytest summary with **two passed**. The Cargo run accounts for the first pytest test. The second pytest test exercises Cloudflare.

@@ -55,9 +55,9 @@ git tag -a v0.1.1 origin/main -m "VEIL 0.1.1"
 git push origin refs/tags/v0.1.1
 ```
 
-GitHub reruns all three checks at the tag. A version mismatch or a failing check blocks the draft. After they pass, the draft job downloads the tested archive, verifies its SHA-256 checksum, confirms the tag still points to the tested commit, and attaches the archive and manifest using its repository-scoped `contents: write` permission. The draft job runs without checking out or executing project code. [GitHub CLI release creation](https://cli.github.com/manual/gh_release_create)
+GitHub reruns all three checks at the tag. A version mismatch or a failing check blocks the draft. After they pass, the draft job downloads the tested archive, verifies its SHA-256 checksum, confirms the tag still points to the tested commit, checks that the provider replay report passed against the same clean commit, and attaches the archive, checksum manifest, and replay reports using its repository-scoped `contents: write` permission. The draft job runs without checking out or executing project code. [GitHub CLI release creation](https://cli.github.com/manual/gh_release_create)
 
-Open **Releases**, review the draft notes and both assets, and select **Publish release**. For a transient test failure, rerun the failed jobs at the same tag. If an upload was interrupted after draft creation, download **verified-linux-bundle** from that tag run, check the checksum, and finish attaching those two files in the draft editor. For a code correction after publication, ship a new patch version.
+Open **Releases**, review the draft notes, binary checksum, and the Markdown and JSON replay evidence, and select **Publish release**. For a transient test failure, rerun the failed jobs at the same tag. If an upload was interrupted after draft creation, download **verified-linux-bundle** from that tag run, check the checksum, and download **provider-replay** from the same run to recover either report. Confirm its commit matches the tag before attaching missing files in the draft editor. For a code correction after publication, ship a new patch version.
 
 ## Use the published files
 

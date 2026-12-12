@@ -17,6 +17,7 @@ Use Rust for browser orchestration, vaults, and provider adapters. The C ABI and
 - [Secret providers](https://copyleftdev.github.io/veil-sdk/provider-reference/): Compare supported stores, versions, and runtimes.
 - [Grant and release model](https://copyleftdev.github.io/veil-sdk/release-model/): Understand authorization, destination checks, and retries.
 - [Provider gym](https://copyleftdev.github.io/veil-sdk/run-the-provider-gym/): Reproduce the browser and provider contract checks.
+- [Provider replay evidence](https://copyleftdev.github.io/veil-sdk/replay-evidence/) records the observed first use and replay result for each adapter at a specific SDK commit.
 
 ## Source and discovery
 

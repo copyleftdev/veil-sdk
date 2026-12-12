@@ -33,6 +33,10 @@ The worker’s error alone cannot distinguish the last two rows. The browser fix
 | Where does the expected answer come from? | NIST and IETF cryptographic vectors supply both inputs and expected outputs. Published AWS and IETF credential examples supply fixture values. VEIL defines the expected handling of those values. [Golden fixtures and their sources](run-the-provider-gym.md#verify-the-golden-fixtures) |
 | Will a vault adapter honor its contract? | Use disposable services and synthetic versions. For native adapters, inspect the value in Chrome. For Cloudflare, exercise the binding in a local Worker. Hosted identities, permissions, and deployment settings still need checks in the target account. [Provider environments and assertions](run-the-provider-gym.md#read-the-result) |
 
+## Read the evidence for a release
+
+Choose your adapter in the [v0.1.1 replay report](replay-evidence.md). Each row links to the tested revision and names the observer that confirmed the first use. For Cloudflare that observer runs inside the Worker. For the three native adapters it reads the password field through a separate Chrome connection. Both paths then try to spend the same grant a second time.
+
 ## Check whether the tests notice a regression
 
 The opt-in browser canary runs the clean browser suite, then plants one change at a time in a temporary copy of the SDK. For example, one change drops the acknowledgment **before** the write. The retry test must now fail because the receiver recorded zero writes where it expected one. If the changed code passes, or a different assertion fails, the canary reports failure. With the browser gym prerequisites installed, run `python3 sdk/scripts/browser_canary.py` from the repository root to check those assertions. [Browser canary and its designated assertions](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/scripts/browser_canary.py)
