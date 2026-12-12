@@ -37,14 +37,14 @@ veil_checkout=/absolute/path/to/veil
 cargo add --path "$veil_checkout/sdk/crates/veil"
 ```
 
-The facade includes the worker, vault, grant, and policy interfaces. Choose a published tag from [GitHub Releases](https://github.com/copyleftdev/veil-sdk/releases). For version 0.1.2, pin the Git dependency with `cargo add veil --git https://github.com/copyleftdev/veil-sdk.git --tag v0.1.2`. [Versioned dependency and release assets](sdk-releases.md#use-the-published-files)
+The facade includes the worker, vault, grant, and policy interfaces. Choose a published tag from [GitHub Releases](https://github.com/copyleftdev/veil-sdk/releases). For version 0.1.1, pin the Git dependency with `cargo add veil --git https://github.com/copyleftdev/veil-sdk.git --tag v0.1.1`. [Versioned dependency and release assets](sdk-releases.md#use-the-published-files)
 
-**Python and C.** The x86-64 GNU/Linux bundle contains the shared library, Python wrapper, C header, and a C example. Obtain the archive and `SHA256SUMS` from the same release, or [build the bundle locally](sdk-releases.md#rehearse-before-tagging). From the directory containing the two files, verify and extract them. The following commands use version 0.1.2.
+**Python and C.** The x86-64 GNU/Linux bundle contains the shared library, Python wrapper, C header, and a C example. Obtain the archive and `SHA256SUMS` from the same release, or [build the bundle locally](sdk-releases.md#rehearse-before-tagging). From the directory containing the two files, verify and extract them. The following commands use version 0.1.1.
 
 ```sh
 sha256sum --check SHA256SUMS
-tar -xzf veil-ffi-0.1.2-x86_64-unknown-linux-gnu.tar.gz
-bundle="$PWD/veil-ffi-0.1.2-x86_64-unknown-linux-gnu"
+tar -xzf veil-ffi-0.1.1-x86_64-unknown-linux-gnu.tar.gz
+bundle="$PWD/veil-ffi-0.1.1-x86_64-unknown-linux-gnu"
 ```
 
 Python 3.9 or later can load the wrapper directly. This prints the C ABI version, `1`.

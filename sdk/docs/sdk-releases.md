@@ -63,7 +63,7 @@ Open **Releases**, review the draft notes, binary checksum, and the Markdown and
 
 Starting with v0.1.2, the tagged SDK workflow attests the Linux archive and the machine-readable provider replay report after all three SDK jobs pass. The signing job requires a protected tag and runs on GitHub-hosted infrastructure. The draft job verifies both subjects against the tested commit before attaching the files. The SHA-256 manifest covers the archive. The attestation links the two files to their producing workflow.
 
-Use an authenticated GitHub CLI in an empty directory. Set the tag to the version you intend to consume.
+After a signed release is published, use an authenticated GitHub CLI in an empty directory. Set the tag to that release. Maintainers with draft access can run the same checks before publication.
 
 ```sh
 set -eu
@@ -83,19 +83,19 @@ Both verifications must succeed. The replay report describes the local environme
 
 ## Use the published files
 
-A Rust application can depend on a published tag in its own `Cargo.toml`. For version 0.1.2, use the following dependency entry.
+A Rust application can depend on a published tag in its own `Cargo.toml`. For version 0.1.1, use the following dependency entry.
 
 ```toml
 [dependencies]
-veil = { git = "https://github.com/copyleftdev/veil-sdk.git", tag = "v0.1.2" }
+veil = { git = "https://github.com/copyleftdev/veil-sdk.git", tag = "v0.1.1" }
 ```
 
 C and Python users on x86-64 GNU/Linux can download the archive and `SHA256SUMS` into one directory. The hosted binary is built on Ubuntu 24.04. On other platforms build `veil-ffi` from the tagged source.
 
 ```sh
 sha256sum --check SHA256SUMS
-tar -xzf veil-ffi-0.1.2-x86_64-unknown-linux-gnu.tar.gz
-cd veil-ffi-0.1.2-x86_64-unknown-linux-gnu
+tar -xzf veil-ffi-0.1.1-x86_64-unknown-linux-gnu.tar.gz
+cd veil-ffi-0.1.1-x86_64-unknown-linux-gnu
 python3 -c 'import veil; print(veil.abi_version())'
 ```
 
