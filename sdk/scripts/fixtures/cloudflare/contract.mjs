@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { Miniflare } from "miniflare";
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 
-const mf = new Miniflare({
+const mf = new Miniflare(convertV4MiniflareOptions({
   compatibilityDate: "2025-11-01",
   modules: [
     { type: "ESModule", path: "main.js", contents: `
@@ -19,7 +19,7 @@ const mf = new Miniflare({
   ],
   bindings: { DEPLOYMENT: "fixture-password-deployment" },
   secretsStoreSecrets: { STORED: { store_id: "fixture", secret_name: "password" } },
-});
+}));
 
 async function verify(binding, expected) {
   const response = await mf.dispatchFetch("http://fixture.test/", {
