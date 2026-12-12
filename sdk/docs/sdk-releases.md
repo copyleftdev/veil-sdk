@@ -9,12 +9,13 @@ VEIL distributes SDK source at a Git tag and a Linux x86-64 bundle through GitHu
 
 ## Rehearse before tagging
 
-Open a pull request to run **SDK CI and release**. The workflow also runs on pushes to `main`. The three checks run independently.
+Open a pull request to run **SDK CI and release**. The workflow also runs on pushes to `main`. The following checks run independently.
 
 | Check | What must pass |
 | --- | --- |
 | SDK and release bundle | Rust 1.90 formatting, Clippy, locked workspace tests, and published cryptographic vectors. A separate Rust application consumes the checkout as a Git dependency. CI extracts the Linux bundle, compiles its C example, and runs the Python binding tests from outside the extracted directory. |
 | Browser and provider contracts | Chrome exercises the browser adapter and the [field replacement and retry schedules](release-model.md#test-a-change-at-the-release-boundary). The provider gym runs the OpenBao, AWS, Google Cloud, and Cloudflare contracts against disposable services and the local Workers runtime. |
+| MCP and HTTP protocol contracts | The [protocol gym](run-the-protocol-gym.md) checks exact billing delivery, transcript confidentiality, and single-use grants under deterministic faults. |
 | Documentation build | MkDocs builds the site in strict mode and resolves the source excerpts from the same checkout. |
 
 To practice the handoff on GitHub, select **Actions → SDK CI and release → Run workflow** on your branch. Download **verified-linux-bundle** from that run and open its version directory. Only a tag push triggers the draft job. The separate Pages workflow publishes documentation from `main`.
@@ -35,7 +36,7 @@ The tag argument checks the intended version. Omit it to package the version dec
 
 1. Set the same stable `MAJOR.MINOR.PATCH` version in `sdk/Cargo.toml` under `workspace.package` and in `sdk/bindings/python/pyproject.toml` under `project`.
 2. Refresh the lockfiles for the SDK and the standalone Cloudflare fixture using the commands below. Review the lockfile changes with the version bump and keep the C header and Python binding in sync with the ABI.
-3. Merge the reviewed changes after all three checks pass. The checks can be required in the repository’s `main` branch rules. A repository administrator can restrict creation, movement, and deletion of `v*` tags to release maintainers.
+3. Merge the reviewed changes after the SDK, browser/provider gym, protocol gym, and documentation checks pass. The checks can be required in the repository’s `main` branch rules. A repository administrator can restrict creation, movement, and deletion of `v*` tags to release maintainers.
 
 From the repository root, Cargo can refresh the local package versions while retaining the existing dependency selections.
 
@@ -55,13 +56,13 @@ git tag -a v0.1.3 origin/main -m "VEIL 0.1.3"
 git push origin refs/tags/v0.1.3
 ```
 
-GitHub reruns all three checks at the tag. A version mismatch or a failing check blocks the draft. After they pass, the draft job downloads the tested archive, verifies its SHA-256 checksum, confirms the tag still points to the tested commit, checks that the provider replay report passed against the same clean commit, and attaches the archive, checksum manifest, and replay reports using its repository-scoped `contents: write` permission. The draft job runs without checking out or executing project code. [GitHub CLI release creation](https://cli.github.com/manual/gh_release_create)
+GitHub reruns the checks at the tag. A version mismatch or a failing check blocks the draft. After they pass, the draft job downloads the tested archive, verifies its SHA-256 checksum, confirms the tag still points to the tested commit, checks that the provider replay report passed against the same clean commit, and attaches the archive, checksum manifest, and replay reports using its repository-scoped `contents: write` permission. The draft job runs without checking out or executing project code. [GitHub CLI release creation](https://cli.github.com/manual/gh_release_create)
 
 Open **Releases**, review the draft notes, binary checksum, and the Markdown and JSON replay evidence, and select **Publish release**. For a transient test failure, rerun the failed jobs at the same tag. If an upload was interrupted after draft creation, download **verified-linux-bundle** from that tag run, check the checksum, and download **provider-replay** from the same run to recover either report. Confirm its commit matches the tag before attaching missing files in the draft editor. For a code correction after publication, ship a new patch version.
 
 ## Verify release provenance
 
-Starting with v0.1.3, the tagged SDK workflow attests the Linux archive and the machine-readable provider replay report after all three SDK jobs pass. The signing job requires a protected tag and runs on GitHub-hosted infrastructure. The draft job verifies both subjects against the tested commit before attaching the files. The SHA-256 manifest covers the archive. The attestation links the two files to their producing workflow.
+Starting with v0.1.3, the tagged SDK workflow attests the Linux archive and the machine-readable provider replay report after the required workflow jobs pass. The signing job requires a protected tag and runs on GitHub-hosted infrastructure. The draft job verifies both subjects against the tested commit before attaching the files. The SHA-256 manifest covers the archive. The attestation links the two files to their producing workflow.
 
 After a signed release is published, use an authenticated GitHub CLI in an empty directory. Set the tag to that release. Maintainers with draft access can run the same checks before publication.
 
