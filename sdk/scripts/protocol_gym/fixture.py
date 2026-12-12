@@ -76,7 +76,8 @@ if __name__ == "__main__":
                         "-addext", "basicConstraints=critical,CA:TRUE",
                         "-addext", "keyUsage=critical,digitalSignature,keyCertSign",
                         "-keyout", key, "-out", certificate], check=True, capture_output=True)
-        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+        tls.minimum_version = ssl.TLSVersion.TLSv1_2
         tls.load_cert_chain(certificate, key)
         billing_tls = HTTPServer(("127.0.0.1", 8103), Billing)
         billing_tls.socket = tls.wrap_socket(billing_tls.socket, server_side=True)
