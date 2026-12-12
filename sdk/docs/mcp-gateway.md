@@ -24,6 +24,8 @@ jq '.cases[] | select(.case == "approved" or .case == "tenant-changed" or .case 
 
 The driver starts a new gateway process for the retry. It reads billing receipts independently and checks the MCP wire and gateway stderr for the account ID, API bearer credential, and Vault token. The demo also runs a shipping-status tool from a second contract with a different endpoint, input field, and public result. [Protocol gym and evidence](run-the-protocol-gym.md)
 
+The [authentication gym](authentication-gym.md) issues a real OAuth bearer, stores it in Vault, and verifies how the gateway behaves when the issuer revokes the session.
+
 ## Configure an operation
 
 Copy the invoice contract and set the URL and Vault reference for your application. Each gateway process serves one operator-approved contract. The example implements a read-only lookup through a POST request.
