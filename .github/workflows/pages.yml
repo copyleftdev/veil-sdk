@@ -5,6 +5,7 @@ on:
     paths:
       - 'mddocs.yml'
       - 'sdk/docs/**'
+      - 'sdk/evidence/**'
       - 'sdk/docs-theme/**'
       - 'sdk/docs-requirements.txt'
       - 'sdk/scripts/check_discovery.py'
