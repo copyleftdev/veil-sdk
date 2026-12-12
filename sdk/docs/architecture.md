@@ -225,6 +225,7 @@ Production IAM, KMS policies, regional endpoints, and account bindings require v
 | Component | Follow the implementation |
 | --- | --- |
 | [Browser adapter and CDP transport](architecture/browser.md) | How does a DOM control acquire an index, and how is its destination measured? |
+| [Downstream authentication](authentication-gym.md#read-a-verified-run) | After the gateway spends a grant, what does billing return if the issuer is unavailable or the bearer has been revoked? |
 | [MCP tool and HTTP service](run-the-protocol-gym.md) | How does an invoice handle become an authorized HTTP request, and which results reach the client? |
 | [Projection](architecture/projection.md) | Which fields, values, and echoes reach the judge? |
 | [Sensitivity policy and cohorts](architecture/policy.md) | Which rule wins, and how are combinations of attributes counted? |

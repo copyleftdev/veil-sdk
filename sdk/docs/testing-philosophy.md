@@ -11,7 +11,7 @@ We design the gym around questions like this. Each test names a promise, gives t
 
 For a tool call, we can observe the same handoff on the wire. The [protocol gym](run-the-protocol-gym.md) compares what an MCP client saw with what an HTTP service received, including when the service lost its reply.
 
-The [authentication chaos gym](authentication-gym.md) checks the other side of a grant: whether the receiving service accepts the downstream identity after expiry, rotation, or revocation.
+A caller can receive `unavailable` for two different reasons. In the authentication gym we check the status emitted by billing itself. HTTP 503 shows that billing could not reach the issuer. HTTP 401 after revocation shows that billing checked and refused the credential. A test that watched only the caller would miss that difference. [Compare the observed responses](authentication-gym.md#read-a-verified-run)
 
 ## Security checks
 

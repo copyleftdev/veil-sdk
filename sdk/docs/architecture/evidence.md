@@ -20,6 +20,7 @@ A seed determines the synthetic portal and fixture values. The gym runs a worker
 | Which strings reached the judge? | Inspect the projected request for the private fixture and for public text that should survive. | [Projection](projection.md) |
 | Which comparison refused the sink? | Inspect the refusal returned by the pure kernel. | [Grant decisions](grant.md) |
 | Did a read or failed check spend the grant? | Count provider reads and retry using an authorized observation. | [Vault custody](vault.md) |
+| Did the service accept the downstream credential? | Compare the billing response with the MCP tool result under an active session, issuer outage, and revocation. | [Authentication gym receipts](../authentication-gym.md#read-a-verified-run) |
 | Did a real browser receive the pinned version? | Read the field through an independent Chrome connection and attempt replay. | [Provider gym](../run-the-provider-gym.md) |
 | Can a combination of displayed fields identify one person? | Count singleton groups in the supplied synthetic cohort. | [Policy and cohorts](policy.md) |
 

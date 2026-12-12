@@ -7,6 +7,18 @@ description: "Reproduce browser, federated, workload and passkey authentication 
 
 An invoice handle can have a valid VEIL grant after the user’s identity-provider session has been revoked. The gym exercises both decisions. With an active downstream bearer, the gateway returns `paid`. After revocation, the same protected service receives a request from a **fresh** VEIL grant, rejects the bearer, and the gateway returns `unavailable`. Changing the tenant is a different failure: the [protocol gym](run-the-protocol-gym.md) verifies that the gateway then makes zero provider reads and zero service requests.
 
+## Read a verified run
+
+All 15 lifecycle scenarios passed on the clean main-branch commit `5797ce0`. Three invoice lookups show why the gym observes both the gateway and billing. Each lookup used a fresh VEIL grant. [CI run and auth-replay artifact](https://github.com/copyleftdev/veil-sdk/actions/runs/49037581837) · [Assertions at the tested revision](https://github.com/copyleftdev/veil-sdk/blob/5797ce00de3ea054d2caae7f7fce643be21e2324/sdk/scripts/auth_gym.py)
+
+| State of the downstream credential | What billing observed | What the MCP caller received |
+| --- | --- | --- |
+| Active bearer | Billing accepted the request and returned HTTP 200. | `paid` |
+| Issuer paused | Billing could not check the bearer and returned HTTP 503. After recovery, the issuer confirmed the same bearer was active. | `unavailable` |
+| Session revoked | Billing rejected the bearer with HTTP 401. | `unavailable` |
+
+Two other checks observe rejection directly. Chromium displays Keycloak’s validation error for an expired TOTP. In a separate session, the token endpoint accepts a refresh token once, then returns HTTP 400 with `invalid_grant` when that token is used again.
+
 ## Reproduce the evidence
 
 From a Linux source checkout, use Docker, uv, Rust/Cargo, OpenSSL, and Chromium. The first run downloads the locked Python dependencies and pinned Keycloak and Vault container images and builds the VEIL core.
