@@ -1,0 +1,28 @@
+name: Verify public release downloads
+
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - name: Verify both downloads against the release tag and SDK workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          archive="veil-ffi-${TAG#v}-x86_64-unknown-linux-gnu.tar.gz"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$archive" --pattern provider-replay.json
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$TAG" --jq .sha)
+          for asset in "$archive" provider-replay.json; do
+            gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/sdk.yml" \
+              --source-ref "refs/tags/$TAG" --source-digest "$commit" --deny-self-hosted-runners
+          done
