@@ -58,7 +58,15 @@ pub struct CdpAdapter<C> {
     cdp: C,
     dynamic: bool,
     observed_document: Option<String>,
-    fill_target: Option<FillTarget>,
+    fill_binding: FillBinding,
+}
+
+#[derive(Debug)]
+enum FillBinding {
+    // Compatibility for callers that use execute directly without handle-aware measurement.
+    Direct,
+    NeedsMeasurement,
+    Measured(FillTarget),
 }
 
 #[derive(Debug, Serialize)]
@@ -134,7 +142,7 @@ impl<C: Cdp> CdpAdapter<C> {
             cdp,
             dynamic: false,
             observed_document: None,
-            fill_target: None,
+            fill_binding: FillBinding::Direct,
         })
     }
 
@@ -205,8 +213,11 @@ impl<C: Cdp> CdpAdapter<C> {
             handle,
             document: self.observed_document.clone(),
         };
-        if handle.is_some() && target.document.is_none() {
-            return Err(CdpError::FieldChanged);
+        if handle.is_some() {
+            self.fill_binding = FillBinding::NeedsMeasurement;
+            if target.document.is_none() {
+                return Err(CdpError::FieldChanged);
+            }
         }
         let args = serde_json::to_string(&target).expect("serializable fill target");
         let render = |script: &str| {
@@ -294,8 +305,8 @@ impl<C: Cdp> CdpAdapter<C> {
                 }
             }
         }
-        if handle.is_some() {
-            self.fill_target = Some(target);
+        if handle.is_some() && m.sink_verified {
+            self.fill_binding = FillBinding::Measured(target);
         }
         Ok(m)
     }
@@ -339,13 +350,19 @@ impl<C: Cdp + Send> Adapter for CdpAdapter<C> {
 
     async fn execute(&mut self, action: &Action) -> Result<(), Self::Error> {
         let mut spec = serde_json::to_value(action).expect("serializable action");
-        if let Action::Fill { handle, .. } = action
-            && let Some(target) = self.fill_target.take()
-        {
-            if target.handle != Some(*handle) {
-                return Err(CdpError::FieldChanged);
+        if let Action::Fill { handle, .. } = action {
+            match &self.fill_binding {
+                FillBinding::Direct => {}
+                FillBinding::NeedsMeasurement => return Err(CdpError::FieldChanged),
+                FillBinding::Measured(target) => {
+                    let matches = target.handle == Some(*handle);
+                    spec["target"] = serde_json::json!(target);
+                    self.fill_binding = FillBinding::NeedsMeasurement;
+                    if !matches {
+                        return Err(CdpError::FieldChanged);
+                    }
+                }
             }
-            spec["target"] = serde_json::json!(target);
         }
         let js = ACT_JS
             .replace("__RESOLVE_FIELD__", RESOLVE_FIELD_JS)

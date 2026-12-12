@@ -188,13 +188,16 @@ async fn final_write_refuses_a_reused_handle_in_a_new_document() {
         .eval(veil_adapter_cdp::OBSERVE_JS.into())
         .await
         .unwrap();
-    let attempted = adapter
-        .execute(&Action::Fill {
-            handle: 0,
-            value: MARKER.into(),
-        })
-        .await;
-    assert!(matches!(attempted, Err(CdpError::FieldChanged)));
+    let fill = Action::Fill {
+        handle: 0,
+        value: MARKER.into(),
+    };
+    for attempt in ["initial write", "retry without a new measurement"] {
+        assert!(
+            matches!(adapter.execute(&fill).await, Err(CdpError::FieldChanged)),
+            "{attempt}"
+        );
+    }
     assert_eq!(
         observer
             .eval("document.querySelector('input').value".into())

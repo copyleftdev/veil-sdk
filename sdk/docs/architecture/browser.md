@@ -21,7 +21,7 @@ An optional dynamic measurement can supply additional evidence when the static m
 
 ## Execute the chosen action
 
-`execute` passes a serialized `Action` to the page. The action script resolves its numeric index in the observation cache. For a measured fill, the action script checks the document, field, and connected node again in the same JavaScript evaluation as the value assignment. It then dispatches input and change events. A missing cached node produces an unsuccessful action result. The worker has already received the released value at this point. Adapter implementers must preserve the association between the measured field and the indexed execution target. [Worker dispatch](worker.md#dispatch-a-fill)
+`execute` passes a serialized `Action` to the page. The action script resolves its numeric index in the observation cache. For a measured fill, the action script checks the document, field, and connected node again in the same JavaScript evaluation as the value assignment. A measured write uses its binding once. Retrying requires a fresh successful handle-aware measurement. A successful assignment dispatches input and change events. A missing cached node produces an unsuccessful action result. The worker has already received the released value at this point. Adapter implementers must preserve the association between the measured field and the indexed execution target. [Worker dispatch](worker.md#dispatch-a-fill)
 
 ## Check the implementation
 
