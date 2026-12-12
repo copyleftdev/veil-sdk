@@ -15,6 +15,7 @@ nav:
   - Overview: index.md
   - Architecture: architecture.md
   - Quickstart: quickstart.md
+  - Testing philosophy: testing-philosophy.md
   - Define sensitive data: sensitivity-policy.md
   - Healthcare case study: medical-phi.md
   - How a release works: release-model.md

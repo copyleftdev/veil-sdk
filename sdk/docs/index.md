@@ -49,6 +49,12 @@ the value reached the field  : true
 </div>
 </section>
 
+## How we test a protected fill
+
+If a browser writes a password and then loses the acknowledgment, the worker sees a timeout. Our gym checks the field through a separate browser connection and retries with the same grant. Across both attempts, the provider should be read once and the password written once.
+
+[Read our testing philosophy](testing-philosophy.md)
+
 ## What does your agent need to do?
 
 | Workflow | How to use VEIL |

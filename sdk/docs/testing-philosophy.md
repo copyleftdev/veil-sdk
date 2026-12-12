@@ -1,0 +1,52 @@
+---
+search_title: "Testing philosophy | VEIL SDK"
+description: "See how VEIL tests who saw a secret, where it went, and whether a grant can be reused. Reproduce the evidence and inspect the limits of each check."
+---
+
+# Testing philosophy
+
+A browser worker times out while filling a password. Should it try again? From the worker’s perspective, a field that never received the password and a field that received it just before the acknowledgment disappeared can look the same. For the person issuing the credential, the difference matters.
+
+We design the gym around questions like this. Each test names a promise, gives the system a chance to break it, and checks the outcome where someone could observe the harm. For a protected fill, that means inspecting what the model saw, what the vault released, and what the receiving field actually got.
+
+## Observe both sides of a handoff
+
+Start with a working case. Give the worker a synthetic secret, authorize one field, and let the judge choose it from a filtered page. Check that the model’s requests omit the secret **and** that the approved field receives the exact value. A worker that refuses every fill would satisfy the first assertion alone. For projection, we also include ordinary instructions or a public reference that the judge needs to complete its task. [Run a protected fill](quickstart.md#try-one-fill-locally)
+
+Then change one fact and predict which side effects should survive. Three cases from the live Chrome suite show why the timing of a change belongs in the test.
+
+| What happens | What the fixture must observe | What happens on retry |
+| --- | --- | --- |
+| The field is replaced while the vault reads the provider. | One provider read, zero handoffs to the adapter, zero field writes. | The grant is available for a later authorized attempt. |
+| The field is replaced after the vault releases the value but before the adapter executes. | One read, one handoff, zero field writes. | The grant is spent. |
+| The approved field receives the value and its acknowledgment is lost. | A separate browser observer counts exactly one write across the original attempt and retry. | The spent grant blocks another release. |
+
+The worker’s error alone cannot distinguish the last two rows. The browser fixture can, because it observes assignments independently of the adapter’s acknowledgment. In a deployed application, the caller must reconcile an uncertain outcome before issuing another grant. [Inspect the schedules and replay commands](release-model.md#test-a-change-at-the-release-boundary)
+
+## Choose evidence that fits the claim
+
+| Question | Evidence we use |
+| --- | --- |
+| Did private text reach the model? | Search the recorded model requests for a synthetic marker. Check that useful public text survived the same projection. [Projection checks](run-the-provider-gym.md#credential-redaction) |
+| Did a refusal prevent access to the secret? | Count provider calls and exercise the grant again. The vault suite varies 12 authorization properties on each side of the read, including tenant, field origin, and expiry. [Credential handoff threat model](architecture/evidence.md#threat-model-for-credential-handoff) |
+| Did a tool change the approved record? | Inspect a local ticket service’s received requests and stored notes. The approved call changes exactly one ticket. Changing the tenant, ticket, or note must produce zero provider reads and zero service requests. [Ticket service assertions](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/crates/veil-gym/tests/ticket_note.rs) |
+| Where does the expected answer come from? | NIST and IETF cryptographic vectors supply both inputs and expected outputs. Published AWS and IETF credential examples supply fixture values. VEIL defines the expected handling of those values. [Golden fixtures and their sources](run-the-provider-gym.md#verify-the-golden-fixtures) |
+| Will a vault adapter honor its contract? | Use disposable services and synthetic versions. For native adapters, inspect the value in Chrome. For Cloudflare, exercise the binding in a local Worker. Hosted identities, permissions, and deployment settings still need checks in the target account. [Provider environments and assertions](run-the-provider-gym.md#read-the-result) |
+
+## Check whether the tests notice a regression
+
+The opt-in browser canary runs the clean browser suite, then plants one change at a time in a temporary copy of the SDK. For example, one change drops the acknowledgment **before** the write. The retry test must now fail because the receiver recorded zero writes where it expected one. If the changed code passes, or a different assertion fails, the canary reports failure. With the browser gym prerequisites installed, run `python3 sdk/scripts/browser_canary.py` from the repository root to check those assertions. [Browser canary and its designated assertions](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/scripts/browser_canary.py)
+
+The scripted gym also repeats each scenario across deterministic seeds. A seed varies the portal and fixture values and lets another developer replay the same case. The suite distinguishes a satisfied expectation (`Cleared`), a broken expectation (`Fell`), and a known limit (`Residual`). For example, a site that has legitimately received a value can forward it. The gym records that limit even when every regression check passes. [Scenario scoring and assertions](architecture/evidence.md#score-a-scenario)
+
+## Contribute a case
+
+Describe one authorized outcome and one change that should alter it. Name the synthetic value, who may receive it, and which observer can distinguish success from refusal. Write down the expected reads, writes, or model-visible values before running the case. For a timing failure, keep the smallest failing schedule or seed with the fix so the next run exercises it again.
+
+From the repository root, run the scripted scenarios and the ticket-service cases with Rust and Cargo. The first suite includes the seed sweep. The second starts its own loopback service.
+
+```sh
+cargo test --locked --manifest-path sdk/Cargo.toml -p veil-gym --test climb --test ticket_note
+```
+
+The release workflow also runs the live browser and provider suites, builds the documentation, and tests the SDK distribution. The tagged build creates its release draft after those jobs pass. [Release gates](sdk-releases.md) · [Run the provider gym locally](run-the-provider-gym.md)

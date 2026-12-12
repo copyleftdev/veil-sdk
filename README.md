@@ -26,17 +26,19 @@ Trace a model decision and the separate path of a case reference in the [archite
 - **Examples** — from `sdk/`, five runnable programs walk the API from the pure core to the full loop:
   `cargo run -p veil --example 01_classify` (then `02_kanon`, `03_project`, `04_grant`,
   `05_worker`). See [`sdk/crates/veil/examples`](sdk/crates/veil/examples).
-- **The Tower** — [`veil-gym`](sdk/crates/veil-gym) is a gamified adversarial bench: fifteen
-  seeded floors, each a harder attack on the privacy or handoff boundary. The SDK climbs by keeping
-  the secret, refusing bad sinks, and reaching the goal. `cargo run -p veil-gym --bin veil-climb`
-  prints it; `--sweep N` runs every floor across N reproducible portals. Eleven floors clear, four
-  bosses survive with a named residual, and no floor falls across the sweep.
 
-<div align="center">
+## Testing philosophy
 
-![veil-climb printing the VEIL Tower: fifteen floors, eleven cleared and four residual bosses](docs/assets/veil-climb.svg)
+A protected fill has two observable outcomes. The model can choose the field without seeing the secret, and the approved field receives the exact value. The gym checks both. It also replaces fields during a provider read and drops browser acknowledgments to test when a single-use grant can be retried.
 
-</div>
+The scripted Tower repeats 21 scenarios across 200 seeds and records known limits separately from regressions. From `sdk/`, run `cargo test --locked -p veil-gym --test climb` to reproduce the sweep. [Read the testing philosophy](https://copyleftdev.github.io/veil-sdk/testing-philosophy/) · [Inspect the harness](sdk/crates/veil-gym/tests/climb.rs)
+
+<details>
+<summary>See an earlier 15-scenario Tower run</summary>
+
+![An earlier veil-climb run with eleven cleared scenarios and four named residuals](docs/assets/veil-climb.svg)
+
+</details>
 
 Every SDK crate is gated: fmt, clippy (`-D warnings`), tests, and a bounded mutation sweep at zero
 survivors (the gym is the bench over them, held to fmt/clippy/tests).

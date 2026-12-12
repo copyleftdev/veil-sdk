@@ -9,6 +9,7 @@ Use Rust for browser orchestration, vaults, and provider adapters. The C ABI and
 - [Overview](https://copyleftdev.github.io/veil-sdk/): What the worker and model each receive.
 - [Quickstart](https://copyleftdev.github.io/veil-sdk/quickstart/): Run a synthetic case lookup and check both sides of the handoff.
 - [Architecture](https://copyleftdev.github.io/veil-sdk/architecture/): Trace the decision and the private value through the SDK.
+- See how VEIL chooses fixtures and observers in the [testing philosophy](https://copyleftdev.github.io/veil-sdk/testing-philosophy/).
 
 ## Integration guides
 
