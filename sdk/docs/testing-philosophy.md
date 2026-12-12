@@ -11,22 +11,24 @@ We design the gym around questions like this. Each test names a promise, gives t
 
 ## Security checks
 
+VEIL runs the following checks in its own GitHub Actions workflows. The tool icons identify the projects we use. The live badges below report the outcomes of VEIL’s runs.
+
 <div class="audit-tools" markdown="1">
 
-- [<span class="audit-symbol codescan" aria-hidden="true"></span>CodeQL](https://codeql.github.com/)<br>
-  Scans VEIL’s Rust, Python, JavaScript, and GitHub Actions code for security flaws.
-- [![](assets/security/osv-scanner.svg) OSV-Scanner](https://google.github.io/osv-scanner/)<br>
-  Checks locked dependencies against published advisories on pull requests, on `main`, and weekly.
-- [![zizmor](assets/security/zizmor.svg)](https://zizmor.sh/)<br>
-  Audits workflow permissions, action references, and the handling of untrusted inputs.
+- [<span class="audit-symbol codescan" aria-hidden="true"></span>CodeQL](https://github.com/github/codeql-action)<br>
+  GitHub’s action scans VEIL’s Rust, Python, JavaScript, and GitHub Actions code for security flaws.
+- [![](assets/security/osv-scanner.svg) OSV-Scanner](https://github.com/google/osv-scanner-action)<br>
+  Google’s reusable workflow checks locked dependencies against published advisories on pull requests, on `main`, and weekly.
+- [![zizmor](assets/security/zizmor.svg)](https://github.com/zizmorcore/zizmor-action)<br>
+  The zizmor project’s action audits workflow permissions, action references, and the handling of untrusted inputs.
 - [<span class="audit-symbol provenance" aria-hidden="true"></span>Artifact attestations](sdk-releases.md#verify-release-provenance)<br>
-  Verify the SDK archive and replay report against the release tag, commit, and signing workflow.
+  Starting with v0.1.3, VEIL uses GitHub artifact attestations to verify the SDK archive and provider replay report against the release tag, commit, and signing workflow.
 
 </div>
 
 ### Live workflow results
 
-Open a badge for the run and its logs. The first two track `main`. The third tracks verification of public release downloads on a fresh runner.
+A passing badge means the corresponding VEIL workflow completed successfully. **Security audits** and **SDK CI and release** track `main`. **Verify public release downloads** tracks published releases and checks the downloaded files on a fresh runner. Select a badge to inspect its run history.
 
 <div class="audit-status" markdown="1">
 
@@ -35,6 +37,8 @@ Open a badge for the run and its logs. The first two track `main`. The third tra
 [![Public release download verification](https://github.com/copyleftdev/veil-sdk/actions/workflows/verify-release.yml/badge.svg?event=release)](https://github.com/copyleftdev/veil-sdk/actions/workflows/verify-release.yml?query=event%3Arelease)
 
 </div>
+
+The SDK workflow includes the Cloudflare adapter test. Cloudflare publishes Miniflare, which runs Workers locally. VEIL’s provider gym uses it to check a deployment binding, rotate a synthetic Secrets Store value, and verify that deleting it makes the value unavailable. [Cloudflare’s Miniflare documentation](https://developers.cloudflare.com/workers/testing/miniflare/) · [VEIL’s Cloudflare test](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/scripts/fixtures/cloudflare/contract.mjs)
 
 ## Observe both sides of a handoff
 

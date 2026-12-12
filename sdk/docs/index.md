@@ -53,6 +53,8 @@ the value reached the field  : true
 
 If a browser writes a password and then loses the acknowledgment, the worker sees a timeout. Our gym checks the field through a separate browser connection and retries with the same grant. Across both attempts, the provider should be read once and the password written once.
 
+VEIL runs its checks on GitHub Actions. GitHub’s CodeQL scans the code, Google’s OSV-Scanner checks dependencies, and the zizmor project’s action audits our workflows. For the Cloudflare adapter, we use Cloudflare’s Miniflare to rotate a synthetic secret and verify that the next read returns its new value. The live badges link to our run logs.
+
 [Read our testing philosophy](testing-philosophy.md) · [View security checks](testing-philosophy.md#security-checks)
 
 ## What does your agent need to do?
