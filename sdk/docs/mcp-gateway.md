@@ -32,7 +32,7 @@ Copy the invoice contract and set the URL and Vault reference for your applicati
 --8<-- "sdk/gateway/invoice.json"
 ```
 
-The trusted launcher supplies the authenticated tenant and member for `launcher_session`. Only the handle is a tool argument. The gateway reads both strings from one KV v2 record, puts the account under `body_field` in a JSON object, and sends the credential in an HTTP Bearer header. Use an identity with read access to the selected record. Supply a positive `vault.version` to pin a revision, or omit it for the latest version.
+The trusted launcher supplies the authenticated tenant and member for `launcher_session`. Only the handle is a tool argument. The gateway reads both strings from one KV v2 record, puts the account under `body_field` in a JSON object, and sends the credential in an HTTP Bearer header. Use an identity with read access to the selected record. Set `vault.version` to a positive revision. Pinning the record keeps an existing approval bound to the same account and credential after rotation. To authorize a newer revision, update the contract and issue a fresh grant.
 
 Use HTTPS for a remote service. Plain HTTP is supported on numeric loopback addresses for local testing. The gateway issues one request to the fixed URL and follows zero redirects. A 200 response can expose the string at `response_field` only if it appears in `allowed_values`. Other values, oversized bodies, failed responses, and transport errors return `unavailable`. The grant binds the complete contract, including the secret reference and response policy. After loading an edited contract, the gateway requires a grant issued for that version.
 

@@ -15,7 +15,7 @@ From the repository root, with Docker running and `uv` installed, run:
 uv run --script sdk/scripts/protocol_gym.py > protocol-replay.json
 ```
 
-The first build downloads pinned container images, the Rust workspace dependencies, and Python wheels. Testcontainers starts HashiCorp Vault 2.2.2, a billing fixture, and a driver in a shared loopback namespace with no external network or published ports. Each run seeds a synthetic account and bearer token into Vault. Each case issues a fresh grant and starts the source-distributed gateway with a private SQLite ledger. The runner removes its containers and temporary image tag on exit. Docker can reuse the build cache on the next run.
+The first build downloads pinned container images, the Rust workspace dependencies, and Python wheels. Testcontainers starts HashiCorp Vault 2.2.2, a billing fixture, and a driver in a shared loopback namespace with no external network or published ports. Each run seeds two revisions of a synthetic account and bearer token into Vault. The invoice contract pins revision 1. Each case issues a fresh grant and starts the source-distributed gateway with a private SQLite ledger. The runner removes its containers and temporary image tag on exit. Docker can reuse the build cache on the next run.
 
 A successful command exits zero and writes one JSON row per case under `cases`. Each row records the tool result, the billing and redirect receipt counts, the count of Vault CLI reads, and the canary scan result. A failed invariant exits nonzero. In GitHub Actions, open **MCP and HTTP protocol contracts** in the SDK workflow and download **protocol-replay** from the run’s artifacts.
 

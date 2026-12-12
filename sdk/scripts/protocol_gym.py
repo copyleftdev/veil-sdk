@@ -43,6 +43,9 @@ def provision_vault(stack, network, account, bearer):
         raise RuntimeError("Vault fixture failed to become ready")
     run("kv", "put", "-mount=secret", "billing/demo", "-",
         data=json.dumps({"account": account, "token": bearer})).check_returncode()
+    # A later revision names a different synthetic account. Only the approved revision may be sent.
+    run("kv", "put", "-mount=secret", "billing/demo", "-",
+        data=json.dumps({"account": "rotated-" + account, "token": "rotated-" + bearer})).check_returncode()
     run("policy", "write", "gateway-read", "-",
         data='path "secret/data/billing/demo" { capabilities = ["read"] }').check_returncode()
     token = run("token", "create", "-policy=gateway-read", "-ttl=10m", "-field=token")

@@ -6,6 +6,7 @@
   "vault": {
     "mount": "secret",
     "path": "billing/demo",
+    "version": 1,
     "account_field": "account",
     "bearer_field": "token"
   },

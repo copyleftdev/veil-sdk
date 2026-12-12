@@ -35,7 +35,7 @@ class VaultRecord(Settings):
     path: VaultPath
     account_field: Name
     bearer_field: Name
-    version: Annotated[int, Field(gt=0)] | None = None
+    version: Annotated[int, Field(gt=0)]
 
 
 class Contract(Settings):
@@ -93,8 +93,7 @@ def issue(ledger, contract, subject, ttl):
 
 def read_record(record):
     command = ["vault", "kv", "get", "-format=json", f"-mount={record.mount}"]
-    if record.version is not None:
-        command.append(f"-version={record.version}")
+    command.append(f"-version={record.version}")
     command.extend(["--", record.path])
     reply = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                            stderr=subprocess.DEVNULL, timeout=5, check=True)
