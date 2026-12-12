@@ -13,4 +13,6 @@ VEIL lets a model choose a browser action while your application holds the priva
 
 See how the gym checks both an authorized action and a refusal, and how a planted regression tests the observer itself. [Testing philosophy](../sdk/docs/testing-philosophy.md)
 
+For sign-in and tool calls, compare what the identity provider allowed, what the protected service received, and what reached the caller. [Read the authentication gym results](../sdk/docs/authentication-gym.md#read-a-verified-run)
+
 The [architecture walkthrough](../sdk/docs/architecture.md) traces the decision and the value through the SDK. The [healthcare case study](../sdk/docs/medical-phi.md) reports what the synthetic portal and cohort tests measured.

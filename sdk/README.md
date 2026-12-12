@@ -67,6 +67,10 @@ tenant, ticket number, or note text must leave every ticket unchanged, with zero
 reads and zero HTTP requests. Each test records the model's inputs and checks that the
 credential stays out of them. [Runnable cases](crates/veil-gym/tests/ticket_note.rs)
 
+## Authentication gym
+
+From the repository root, use the authentication gym to exercise sign-in, token rotation, and revocation with disposable Keycloak and Vault instances. The CI job **Authentication lifecycle contracts** saves its observations in `auth-replay.json`. [Prerequisites and local command](docs/authentication-gym.md#reproduce-the-evidence) · [Verified gateway outcomes](docs/authentication-gym.md#read-a-verified-run)
+
 ## Browser gym
 
 Run `cargo test -p veil-gym --features browser --test browser` from `sdk/` to exercise

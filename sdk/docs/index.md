@@ -1,6 +1,6 @@
 ---
 search_title: "VEIL SDK | Keep vault secrets out of LLM prompts"
-description: "Keep passwords and private identifiers out of LLM prompts. Let a Rust browser worker verify the destination and fill the approved field from your vault."
+description: "Keep passwords and private identifiers out of LLM prompts. Authorize a browser fill or an MCP lookup and check what the recipient received."
 ---
 
 <section class="hero" markdown="1">
@@ -8,7 +8,7 @@ description: "Keep passwords and private identifiers out of LLM prompts. Let a R
 
 # Keep vault secrets out of LLM prompts.
 
-A browser agent needs a password to sign in. The LLM can choose the field using a filtered view of the page. VEIL checks the form’s destination and fills the approved field from your vault. The same handoff works for a case reference or shipment ID.
+An agent can sign in to a portal or look up an invoice without putting the password or billing token in its prompt. For a browser fill, the model selects a field and VEIL checks where the form will send it. For an MCP lookup, the model supplies a handle and the gateway sends the credential to the approved service.
 
 [Explore the architecture](architecture.md) [Run a local fill](quickstart.md)
 
@@ -48,6 +48,10 @@ the value reached the field  : true
 
 </div>
 </section>
+
+## What happens after a session is revoked?
+
+A VEIL grant authorizes the gateway to call billing. Billing still checks the bearer token. In the auth gym, an invoice lookup returned `paid` while the session was active. After revocation, a fresh grant reached billing, billing returned HTTP 401, and the agent received `unavailable`. [Inspect the authentication gym results](authentication-gym.md#read-a-verified-run)
 
 ## How we test a protected fill
 
