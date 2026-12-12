@@ -14,7 +14,7 @@ Open a pull request to run **SDK CI and release**. The workflow also runs on pus
 | Check | What must pass |
 | --- | --- |
 | SDK and release bundle | Rust 1.90 formatting, Clippy, locked workspace tests, and published cryptographic vectors. A separate Rust application consumes the checkout as a Git dependency. CI extracts the Linux bundle, compiles its C example, and runs the Python binding tests from outside the extracted directory. |
-| Browser and provider contracts | Chrome exercises the browser adapter. The provider gym runs the OpenBao, AWS, Google Cloud, and Cloudflare contracts against disposable services and the local Workers runtime. |
+| Browser and provider contracts | Chrome exercises the browser adapter and the [field replacement and retry schedules](release-model.md#test-a-change-at-the-release-boundary). The provider gym runs the OpenBao, AWS, Google Cloud, and Cloudflare contracts against disposable services and the local Workers runtime. |
 | Documentation build | MdDocs builds the site in strict mode and resolves the source excerpts from the same checkout. |
 
 To practice the handoff on GitHub, select **Actions → SDK CI and release → Run workflow** on your branch. Download **verified-linux-bundle** from that run and open its version directory. Only a tag push triggers the draft job. The separate Pages workflow publishes documentation from `main`.
@@ -61,7 +61,7 @@ Open **Releases**, review the draft notes and both assets, and select **Publish 
 
 ## Use the published files
 
-A Rust application can depend on a published tag in its own `Cargo.toml`. For example, once `v0.1.0` is published, use the following dependency entry.
+A Rust application can depend on a published tag in its own `Cargo.toml`. For version 0.1.0, use the following dependency entry.
 
 ```toml
 [dependencies]

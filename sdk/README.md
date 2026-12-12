@@ -77,9 +77,10 @@ to password in place, and exercise a JavaScript submit handler. The approved pro
 field receives the synthetic password after one vault read. On an unexpected origin, the
 same form stays empty and the vault read count stays at zero.
 
-The field-identity cases pause a provider read while the page updates. Replacing the
-password input leaves the single-use grant unspent and produces zero writes, including
-on the detached input. Changing only a timestamp permits one write to the original input.
+The [field-identity schedules](docs/release-model.md#test-a-change-at-the-release-boundary)
+check exactly when field replacement stops a fill. The suite also drops a write acknowledgment,
+retries with the spent grant, and counts the actual field assignments. Named and generated
+schedules run in the existing browser job.
 A single-use grant permits one release through VEIL. The issuer controls the lifetime
 and reusability of the underlying credential.
 
@@ -94,6 +95,7 @@ It then plants one regression at a time. Each seed must fail its designated brow
 |---|---|
 | Save an empty request log during navigation | The same-origin case loses its verified POST |
 | Drop the return URL from an unprovable reading | The cross-origin case ends on the landing page |
+| Drop the acknowledgment before execution | The receiver records zero writes where the retry case requires exactly one |
 | Restore the form defaults | The in-page case loses the edited field value |
 | Forward an extra element metadata field | The judge receives a different request |
 | Suppress an approved public reference | The judge cannot complete the reference task |

@@ -37,7 +37,7 @@ veil_checkout=/absolute/path/to/veil
 cargo add --path "$veil_checkout/sdk/crates/veil"
 ```
 
-The facade includes the worker, vault, grant, and policy interfaces. Once a version tag is published, Cargo can also install the dependency from Git. [Versioned dependency and release assets](sdk-releases.md#use-the-published-files)
+The facade includes the worker, vault, grant, and policy interfaces. To use the 0.1.0 release, pin the Git dependency with `cargo add veil --git https://github.com/copyleftdev/veil-sdk.git --tag v0.1.0`. [Versioned dependency and release assets](sdk-releases.md#use-the-published-files)
 
 **Python and C.** The x86-64 GNU/Linux bundle contains the shared library, Python wrapper, C header, and a C example. Obtain the archive and `SHA256SUMS` from the same release, or [build the bundle locally](sdk-releases.md#rehearse-before-tagging). From the directory containing the two files, verify and extract them. The following commands use version 0.1.0.
 

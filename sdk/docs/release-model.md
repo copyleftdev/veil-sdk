@@ -19,6 +19,41 @@ Consider a sign-in page with a password field. Your application approves the sub
 
 **The retry boundary is release.** A provider failure or a failed second check leaves a single-use grant available for another authorized attempt. If the adapter fails after release, the grant is already spent. To confirm sign-in, check the site’s response after the fill.
 
+## Test a change at the release boundary
+
+The Chrome gym changes a synthetic form at specific points in the worker's call sequence.
+A fixture provider counts reads, the adapter counts handoffs of the synthetic value, and
+a separate browser observer counts assignments to the original, replacement, and search
+inputs. The observer keeps counting assignments to the original input after removal.
+Each run checks the model requests for its synthetic marker and inspects the final grant state.
+
+| Fixture event | Provider reads | Releases to the adapter | Password writes | Single-use grant |
+| --- | ---: | ---: | ---: | --- |
+| Original field stays in place, including a timestamp update | 1 | 1 | 1 on the original input | Spent |
+| Field replaced after observation and before the first measurement | 0 | 0 | 0 | Available |
+| Field replaced during the provider read | 1 | 0 | 0 | Available |
+| Field replaced after release and before execution | 1 | 1 | 0 | Spent |
+| Browser writes the value, acknowledgment is lost, and the worker retries | 1 total | 1 total | 1 total | Spent |
+
+For the last case, the **fixture** can confirm the write independently. The worker receives a
+timeout and cannot infer delivery from that error. The application must reconcile the outcome
+before deciding whether to authorize another release.
+
+From `sdk/`, run the named schedules and generated combinations in headless Chrome.
+
+```sh
+cargo test --locked -p veil-gym --features browser --test browser field_identity
+```
+
+To exercise a reproducible generated run, set the seed. The generator runs 16 cases per invocation.
+Proptest shrinks a failing schedule and saves the regression seed to
+`crates/veil-gym/tests/browser/release-schedules.regressions` under `sdk/`.
+Commit that seed alongside a fix so the default browser job replays it.
+
+```sh
+PROPTEST_RNG_SEED=42 cargo test --locked -p veil-gym --features browser --test browser generated_release_schedules
+```
+
 ## What the judge can see
 
 The worker builds its request from the judge protocol’s allowed fields. Unknown adapter metadata is dropped. A recognized credential in the selected data is redacted, together with its literal echoes in the same request. Use `Goal::FillForm` for a form backed by vault handles. `Goal::OpenPublicReference` and `Goal::FreeText` explicitly admit caller-supplied content. An opaque token in admitted prose can reach the judge when the request provides no context identifying it as a secret.
