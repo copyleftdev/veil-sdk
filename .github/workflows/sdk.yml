@@ -67,6 +67,7 @@ jobs:
               print(f"VEIL_CHROME={browser.chromium.executable_path}")
           PYTHON
       - run: cargo install --locked wasm-bindgen-cli --version 0.2.108
+      - run: cargo test --locked --manifest-path sdk/Cargo.toml -p veil-adapter-cdp --features live --lib
       - run: cargo test --locked --manifest-path sdk/Cargo.toml -p veil-gym --features browser --test browser
       - run: python3 sdk/scripts/test_replay_report.py
       - name: Run the provider gym and record replay evidence

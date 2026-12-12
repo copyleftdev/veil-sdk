@@ -120,18 +120,10 @@ impl Chrome {
                 Some(port)
             };
             if let Some(active_port) = active_port
-                && let Ok(body) = minreq_get(&format!("http://127.0.0.1:{active_port}/json/list"))
+                && let Ok(url) = discover_page(active_port)
             {
-                if let Ok(targets) = serde_json::from_str::<Vec<Value>>(&body) {
-                    if let Some(url) = targets.iter().find_map(|t| {
-                        (t.get("type").and_then(Value::as_str) == Some("page"))
-                            .then(|| t.get("webSocketDebuggerUrl").and_then(Value::as_str))
-                            .flatten()
-                    }) {
-                        chrome.ws_url = url.to_owned();
-                        return Ok(chrome);
-                    }
-                }
+                chrome.ws_url = url;
+                return Ok(chrome);
             }
             std::thread::sleep(Duration::from_millis(100));
         }
@@ -141,40 +133,77 @@ impl Chrome {
     }
 }
 
-/// A blocking GET with no dependency, for reading `/json/list` during launch.
-fn minreq_get(url: &str) -> Result<String, WsError> {
-    use std::io::{BufRead, BufReader, Read, Write};
-    let rest = url
-        .strip_prefix("http://")
-        .ok_or_else(|| WsError::Cdp("bad url".into()))?;
-    let (host, path) = rest
-        .split_once('/')
-        .map(|(h, p)| (h, format!("/{p}")))
-        .unwrap_or((rest, "/".into()));
-    let mut stream = std::net::TcpStream::connect(host)?;
+// The launcher queries a fresh profile. Bound both parts of the local HTTP response
+// before allocating memory based on what the endpoint sends.
+const MAX_DISCOVERY_HEADERS: u64 = 16 * 1024;
+const MAX_DISCOVERY_BODY: usize = 1024 * 1024;
+
+#[derive(serde::Deserialize)]
+struct ChromeTarget {
+    #[serde(rename = "type")]
+    kind: Option<String>,
+    #[serde(rename = "webSocketDebuggerUrl")]
+    debugger_url: Option<String>,
+}
+
+fn invalid_discovery(message: &'static str) -> std::io::Error {
+    std::io::Error::new(std::io::ErrorKind::InvalidData, message)
+}
+
+fn discover_page(port: u16) -> std::io::Result<String> {
+    use std::io::{BufReader, Write};
+    let host = format!("127.0.0.1:{port}");
+    let mut stream = std::net::TcpStream::connect(&host)?;
     stream.set_read_timeout(Some(Duration::from_secs(2)))?;
     write!(
         stream,
-        "GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nAccept: application/json\r\n\r\n"
+        "GET /json/list HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nAccept: application/json\r\n\r\n"
     )?;
-    let mut reader = BufReader::new(stream);
+    read_discovery_page(BufReader::new(stream))
+}
+
+fn read_discovery_page(mut reader: impl std::io::BufRead) -> std::io::Result<String> {
+    use std::io::{BufRead, Read};
+    let mut headers = reader.by_ref().take(MAX_DISCOVERY_HEADERS);
     let mut length = None;
     let mut line = String::new();
     loop {
         line.clear();
-        if reader.read_line(&mut line)? == 0 || line.trim().is_empty() {
+        if headers.read_line(&mut line)? == 0 {
+            return Err(invalid_discovery(
+                "incomplete or oversized discovery headers",
+            ));
+        }
+        if line == "\r\n" || line == "\n" {
             break;
         }
         if let Some((key, value)) = line.split_once(':')
             && key.eq_ignore_ascii_case("content-length")
         {
-            length = value.trim().parse::<u64>().ok();
+            if length.is_some() {
+                return Err(invalid_discovery("duplicate discovery response length"));
+            }
+            length = Some(
+                value
+                    .trim()
+                    .parse::<usize>()
+                    .map_err(|_| invalid_discovery("invalid discovery response length"))?,
+            );
         }
     }
-    let length = length.ok_or_else(|| WsError::Cdp("missing discovery response length".into()))?;
-    let mut body = String::new();
-    reader.take(length).read_to_string(&mut body)?;
-    Ok(body)
+    let length = length.ok_or_else(|| invalid_discovery("missing discovery response length"))?;
+    if length > MAX_DISCOVERY_BODY {
+        return Err(invalid_discovery("discovery response exceeds size limit"));
+    }
+    let mut body = vec![0; length];
+    reader.read_exact(&mut body)?;
+    let targets: Vec<ChromeTarget> = serde_json::from_slice(&body)
+        .map_err(|_| invalid_discovery("invalid discovery target list"))?;
+    targets
+        .into_iter()
+        .filter(|t| t.kind.as_deref() == Some("page"))
+        .find_map(|t| t.debugger_url)
+        .ok_or_else(|| invalid_discovery("no page target in discovery response"))
 }
 
 /// A CDP session over one page target's WebSocket.
@@ -294,5 +323,45 @@ impl Cdp for WsCdp {
 
     fn origin(&self) -> String {
         self.origin.clone()
+    }
+}
+
+#[cfg(test)]
+mod discovery_tests {
+    use super::{MAX_DISCOVERY_BODY, MAX_DISCOVERY_HEADERS, read_discovery_page};
+
+    #[test]
+    fn selects_a_page_from_a_complete_response() {
+        let body =
+            r#"[{"type":"worker"},{"type":"page","webSocketDebuggerUrl":"ws://127.0.0.1/page"}]"#;
+        let response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        );
+        assert_eq!(
+            read_discovery_page(response.as_bytes()).unwrap(),
+            "ws://127.0.0.1/page"
+        );
+    }
+
+    #[test]
+    fn rejects_oversized_discovery_before_reading_the_body() {
+        let response = format!("Content-Length: {}\r\n\r\n", MAX_DISCOVERY_BODY + 1);
+        assert!(
+            read_discovery_page(response.as_bytes())
+                .unwrap_err()
+                .to_string()
+                .contains("size limit")
+        );
+    }
+
+    #[test]
+    fn requires_complete_headers_and_an_exact_body_length() {
+        let header = vec![b'x'; usize::try_from(MAX_DISCOVERY_HEADERS).unwrap()];
+        assert!(read_discovery_page(header.as_slice()).is_err());
+        assert!(read_discovery_page(&b"Content-Length: 12\r\n\r\n[]"[..]).is_err());
+        assert!(
+            read_discovery_page(&b"Content-Length: 1\r\nContent-Length: 2\r\n\r\n[]"[..]).is_err()
+        );
     }
 }
