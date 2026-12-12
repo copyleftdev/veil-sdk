@@ -33,7 +33,9 @@ Trace a model decision and the separate path of a case reference in the [archite
 [![SDK and provider tests on main](https://github.com/copyleftdev/veil-sdk/actions/workflows/sdk.yml/badge.svg?branch=main&event=push)](https://github.com/copyleftdev/veil-sdk/actions/workflows/sdk.yml?query=branch%3Amain+event%3Apush)
 [![Public release download verification](https://github.com/copyleftdev/veil-sdk/actions/workflows/verify-release.yml/badge.svg?event=release)](https://github.com/copyleftdev/veil-sdk/actions/workflows/verify-release.yml?query=event%3Arelease)
 
-CodeQL, OSV-Scanner, and zizmor audit the SDK and its build workflows. Releases starting with v0.1.3 include attestations for the Linux archive and provider replay report. [Security checks and verification](https://copyleftdev.github.io/veil-sdk/testing-philosophy/#security-checks)
+GitHub Actions reports the results of VEIL’s workflows in the badges above. For security audits, we run GitHub’s CodeQL action, Google’s OSV-Scanner workflow, and the zizmor project’s action. For provider tests, our gym runs the Cloudflare adapter locally with Cloudflare’s Miniflare and checks that the adapter reads the new value after a secret rotates. Select a badge to inspect the runs and logs.
+
+Releases starting with v0.1.3 include attestations for the Linux archive and provider replay report. [Security checks and verification](https://copyleftdev.github.io/veil-sdk/testing-philosophy/#security-checks)
 
 A protected fill has two observable outcomes. The model can choose the field without seeing the secret, and the approved field receives the exact value. The gym checks both. It also replaces fields during a provider read and drops browser acknowledgments to test when a single-use grant can be retried.
 
