@@ -125,3 +125,6 @@ async fn a_submit_that_stays_put_preserves_unsaved_edits() {
 
 #[path = "browser/idp.rs"]
 mod idp;
+
+#[path = "browser/field_identity.rs"]
+mod field_identity;

@@ -215,7 +215,7 @@ impl<A: Adapter, J: Judge> Worker<A, J> {
                             })?;
                     let measurement = self
                         .adapter
-                        .measure_sink(&field)
+                        .measure_fill(handle, &field)
                         .await
                         .map_err(WorkerError::Adapter)?;
                     let observation =
@@ -223,7 +223,7 @@ impl<A: Adapter, J: Judge> Worker<A, J> {
                     let value = self
                         .vault
                         .release_for_fill(&vault_handle, &observation, || async {
-                            let live = self.adapter.measure_sink(&field).await?;
+                            let live = self.adapter.measure_fill(handle, &field).await?;
                             Ok(Self::observation(
                                 &self.subject,
                                 self.clock,

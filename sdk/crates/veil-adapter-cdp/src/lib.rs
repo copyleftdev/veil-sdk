@@ -8,7 +8,7 @@
 //! and reports `sink_verified = false` when a submit handler makes the destination unprovable.
 //! `instrument.js` is installed on every new document so that handler is observable.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use veil_adapter::{Action, Adapter, SinkMeasurement};
 use veil_grant::{Digest, Method};
 use veil_projection::Json;
@@ -18,6 +18,7 @@ pub mod ws;
 pub const OBSERVE_JS: &str = include_str!("js/observe.js");
 pub const MEASURE_JS: &str = include_str!("js/measure.js");
 pub const INSTRUMENT_JS: &str = include_str!("js/instrument.js");
+const RESOLVE_FIELD_JS: &str = include_str!("js/resolve_field.js");
 pub const ACT_JS: &str = include_str!("js/act.js");
 pub const PROBE_TRIGGER_JS: &str = include_str!("js/probe.js");
 pub const PROBE_READ_JS: &str = include_str!("js/probe_read.js");
@@ -47,6 +48,8 @@ pub enum CdpError<E: core::error::Error> {
     BadResult { what: &'static str, value: String },
     #[error("the field {0:?} was not found on the page")]
     FieldNotFound(String),
+    #[error("the selected field no longer matches the observed element")]
+    FieldChanged,
 }
 
 /// A browser session, ready to observe, measure and act.
@@ -54,6 +57,15 @@ pub enum CdpError<E: core::error::Error> {
 pub struct CdpAdapter<C> {
     cdp: C,
     dynamic: bool,
+    observed_document: Option<String>,
+    fill_target: Option<FillTarget>,
+}
+
+#[derive(Debug, Serialize)]
+struct FillTarget {
+    field: String,
+    handle: Option<u32>,
+    document: Option<String>,
 }
 
 /// The dynamic probe's reading of a JS-intercepted submit's real destination.
@@ -121,6 +133,8 @@ impl<C: Cdp> CdpAdapter<C> {
         Ok(Self {
             cdp,
             dynamic: false,
+            observed_document: None,
+            fill_target: None,
         })
     }
 
@@ -180,29 +194,27 @@ impl<C: Cdp> CdpAdapter<C> {
     pub fn into_inner(self) -> C {
         self.cdp
     }
-}
 
-fn json_arg(value: &str) -> String {
-    serde_json::to_string(value).unwrap_or_else(|_| "\"\"".into())
-}
-
-impl<C: Cdp + Send> Adapter for CdpAdapter<C> {
-    type Error = CdpError<C::Error>;
-
-    async fn observe(&mut self) -> Result<Json, Self::Error> {
-        let value = self
-            .cdp
-            .eval(OBSERVE_JS.to_owned())
-            .await
-            .map_err(CdpError::Transport)?;
-        serde_json::from_value(value.clone()).map_err(|_| CdpError::BadResult {
-            what: "observation",
-            value: value.to_string(),
-        })
-    }
-
-    async fn measure_sink(&mut self, field: &str) -> Result<SinkMeasurement, Self::Error> {
-        let js = MEASURE_JS.replacen("__FIELD__", &json_arg(field), 1);
+    async fn measure(
+        &mut self,
+        field: &str,
+        handle: Option<u32>,
+    ) -> Result<SinkMeasurement, CdpError<C::Error>> {
+        let target = FillTarget {
+            field: field.into(),
+            handle,
+            document: self.observed_document.clone(),
+        };
+        if handle.is_some() && target.document.is_none() {
+            return Err(CdpError::FieldChanged);
+        }
+        let args = serde_json::to_string(&target).expect("serializable fill target");
+        let render = |script: &str| {
+            script
+                .replace("__RESOLVE_FIELD__", RESOLVE_FIELD_JS)
+                .replacen("__TARGET__", &args, 1)
+        };
+        let js = render(MEASURE_JS);
         let value = self.cdp.eval(js).await.map_err(CdpError::Transport)?;
         let raw: RawSink =
             serde_json::from_value(value.clone()).map_err(|_| CdpError::BadResult {
@@ -210,7 +222,11 @@ impl<C: Cdp + Send> Adapter for CdpAdapter<C> {
                 value: value.to_string(),
             })?;
         if !raw.found {
-            return Err(CdpError::FieldNotFound(field.to_owned()));
+            return Err(if handle.is_some() {
+                CdpError::FieldChanged
+            } else {
+                CdpError::FieldNotFound(field.to_owned())
+            });
         }
         let mut m = SinkMeasurement {
             field: field.to_owned(),
@@ -233,9 +249,7 @@ impl<C: Cdp + Send> Adapter for CdpAdapter<C> {
         if !m.sink_verified && self.dynamic && !raw.page_url.is_empty() {
             // Trigger the submit (sentinels, egress blocked). It may navigate and tear down the
             // context — so the result is ignored and the durable read (sessionStorage) is the truth.
-            let tjs = PROBE_TRIGGER_JS
-                .replace("__PROBE_ID__", &json_arg(&raw.probe_id))
-                .replacen("__FIELD__", &json_arg(field), 1);
+            let tjs = render(&PROBE_TRIGGER_JS.replace("__PROBE_ID__", &json_arg(&raw.probe_id)));
             let _ = self.cdp.eval(tjs).await;
             let rv = self
                 .cdp
@@ -268,16 +282,79 @@ impl<C: Cdp + Send> Adapter for CdpAdapter<C> {
                         .map_err(CdpError::Transport)?;
                 }
             }
+            // A probe can navigate or rerender the document while it awaits submit.
+            if handle.is_some() && m.sink_verified {
+                let matched = self
+                    .cdp
+                    .eval(format!("Boolean(({RESOLVE_FIELD_JS})({args}))"))
+                    .await
+                    .map_err(CdpError::Transport)?;
+                if matched.as_bool() != Some(true) {
+                    return Err(CdpError::FieldChanged);
+                }
+            }
+        }
+        if handle.is_some() {
+            self.fill_target = Some(target);
         }
         Ok(m)
     }
+}
+
+fn json_arg(value: &str) -> String {
+    serde_json::to_string(value).unwrap_or_else(|_| "\"\"".into())
+}
+
+impl<C: Cdp + Send> Adapter for CdpAdapter<C> {
+    type Error = CdpError<C::Error>;
+
+    async fn observe(&mut self) -> Result<Json, Self::Error> {
+        let mut value = self
+            .cdp
+            .eval(OBSERVE_JS.to_owned())
+            .await
+            .map_err(CdpError::Transport)?;
+        // Keep the document identity internal to this adapter, outside the judge protocol.
+        self.observed_document = value
+            .as_object_mut()
+            .and_then(|v| v.remove("documentId"))
+            .and_then(|id| id.as_str().map(str::to_owned));
+        serde_json::from_value(value.clone()).map_err(|_| CdpError::BadResult {
+            what: "observation",
+            value: value.to_string(),
+        })
+    }
+
+    async fn measure_sink(&mut self, field: &str) -> Result<SinkMeasurement, Self::Error> {
+        self.measure(field, None).await
+    }
+
+    async fn measure_fill(
+        &mut self,
+        handle: u32,
+        field: &str,
+    ) -> Result<SinkMeasurement, Self::Error> {
+        self.measure(field, Some(handle)).await
+    }
 
     async fn execute(&mut self, action: &Action) -> Result<(), Self::Error> {
-        let spec = serde_json::to_string(action).unwrap_or_else(|_| "{}".into());
-        let js = ACT_JS.replacen("__SPEC__", &spec, 1);
+        let mut spec = serde_json::to_value(action).expect("serializable action");
+        if let Action::Fill { handle, .. } = action
+            && let Some(target) = self.fill_target.take()
+        {
+            if target.handle != Some(*handle) {
+                return Err(CdpError::FieldChanged);
+            }
+            spec["target"] = serde_json::json!(target);
+        }
+        let js = ACT_JS
+            .replace("__RESOLVE_FIELD__", RESOLVE_FIELD_JS)
+            .replacen("__SPEC__", &spec.to_string(), 1);
         let value = self.cdp.eval(js).await.map_err(CdpError::Transport)?;
         if value.get("ok").and_then(serde_json::Value::as_bool) == Some(true) {
             Ok(())
+        } else if value.get("reason").and_then(serde_json::Value::as_str) == Some("field changed") {
+            Err(CdpError::FieldChanged)
         } else {
             Err(CdpError::BadResult {
                 what: "action result",

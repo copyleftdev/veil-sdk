@@ -63,6 +63,17 @@ pub trait Adapter {
         field: &str,
     ) -> impl Future<Output = Result<SinkMeasurement, Self::Error>> + Send;
 
+    /// Measure the field selected in the last observation. Adapters with replaceable
+    /// element handles should check that the live named field still has this handle,
+    /// and repeat that identity check when executing the fill.
+    fn measure_fill(
+        &mut self,
+        _handle: u32,
+        field: &str,
+    ) -> impl Future<Output = Result<SinkMeasurement, Self::Error>> + Send {
+        self.measure_sink(field)
+    }
+
     /// Execute an approved action. For [`Action::Fill`] the value is already resolved.
     fn execute(&mut self, action: &Action) -> impl Future<Output = Result<(), Self::Error>> + Send;
 

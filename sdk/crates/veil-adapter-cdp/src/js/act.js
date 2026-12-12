@@ -3,7 +3,11 @@
 (() => {
   const spec = __SPEC__;
   const el = (window.__veilObserve && window.__veilObserve.nodes.get(spec.handle)) || null;
-  if (spec.op !== "wait" && !el) return { ok: false, reason: "stale handle" };
+  if (spec.op === "fill" && spec.target &&
+      (!el?.isConnected || (__RESOLVE_FIELD__)(spec.target) !== el)) {
+    return { ok: false, reason: "field changed" };
+  }
+  if (spec.op !== "wait" && !el?.isConnected) return { ok: false, reason: "stale handle" };
   if (spec.op === "wait") return { ok: true };
   if (spec.op === "click") { el.click(); return { ok: true }; }
   if (spec.op === "scroll") { el.scrollIntoView({ block: "center" }); return { ok: true }; }

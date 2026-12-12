@@ -76,6 +76,13 @@ of unsaved edits. The identity-provider cases follow two HTTP redirects, advance
 to password in place, and exercise a JavaScript submit handler. The approved provider's
 field receives the synthetic password after one vault read. On an unexpected origin, the
 same form stays empty and the vault read count stays at zero.
+
+The field-identity cases pause a provider read while the page updates. Replacing the
+password input leaves the single-use grant unspent and produces zero writes, including
+on the detached input. Changing only a timestamp permits one write to the original input.
+A single-use grant permits one release through VEIL. The issuer controls the lifetime
+and reusability of the underlying credential.
+
 Set `VEIL_CHROME` to your Chrome executable or use a Playwright Chromium
 installation. The default `cargo test -p veil-gym` runs the scripted Tower and seed sweep.
 
