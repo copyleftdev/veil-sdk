@@ -137,6 +137,7 @@ impl Chrome {
 // before allocating memory based on what the endpoint sends.
 const MAX_DISCOVERY_HEADERS: u64 = 16 * 1024;
 const MAX_DISCOVERY_BODY: usize = 1024 * 1024;
+const MAX_DISCOVERY_TARGETS: usize = 1024;
 
 #[derive(serde::Deserialize)]
 struct ChromeTarget {
@@ -144,6 +145,43 @@ struct ChromeTarget {
     kind: Option<String>,
     #[serde(rename = "webSocketDebuggerUrl")]
     debugger_url: Option<String>,
+}
+
+// Inspect one target at a time. Only keep the first page endpoint on the
+// debugger socket we opened, and bound the work even for tiny target records.
+struct PageTargets {
+    endpoint_prefix: String,
+}
+
+impl<'de> serde::de::Visitor<'de> for PageTargets {
+    type Value = Option<String>;
+
+    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("a list of Chrome debugging targets")
+    }
+
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(
+        self,
+        mut targets: A,
+    ) -> Result<Self::Value, A::Error> {
+        let mut page = None;
+        for _ in 0..MAX_DISCOVERY_TARGETS {
+            let Some(target) = targets.next_element::<ChromeTarget>()? else {
+                return Ok(page);
+            };
+            if page.is_none() && target.kind.as_deref() == Some("page") {
+                page = target
+                    .debugger_url
+                    .filter(|url| url.starts_with(&self.endpoint_prefix));
+            }
+        }
+        if targets.next_element::<serde::de::IgnoredAny>()?.is_some() {
+            return Err(serde::de::Error::custom(
+                "too many Chrome debugging targets",
+            ));
+        }
+        Ok(page)
+    }
 }
 
 fn invalid_discovery(message: &'static str) -> std::io::Error {
@@ -159,10 +197,11 @@ fn discover_page(port: u16) -> std::io::Result<String> {
         stream,
         "GET /json/list HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nAccept: application/json\r\n\r\n"
     )?;
-    read_discovery_page(BufReader::new(stream))
+    read_discovery_page(BufReader::new(stream), port)
 }
 
-fn read_discovery_page(mut reader: impl std::io::BufRead) -> std::io::Result<String> {
+fn read_discovery_page(mut reader: impl std::io::BufRead, port: u16) -> std::io::Result<String> {
+    use serde::de::Deserializer;
     use std::io::{BufRead, Read};
     let mut headers = reader.by_ref().take(MAX_DISCOVERY_HEADERS);
     let mut length = None;
@@ -197,13 +236,15 @@ fn read_discovery_page(mut reader: impl std::io::BufRead) -> std::io::Result<Str
     }
     let mut body = vec![0; length];
     reader.read_exact(&mut body)?;
-    let targets: Vec<ChromeTarget> = serde_json::from_slice(&body)
+    let mut json = serde_json::Deserializer::from_slice(&body);
+    let page = json
+        .deserialize_seq(PageTargets {
+            endpoint_prefix: format!("ws://127.0.0.1:{port}/devtools/page/"),
+        })
         .map_err(|_| invalid_discovery("invalid discovery target list"))?;
-    targets
-        .into_iter()
-        .filter(|t| t.kind.as_deref() == Some("page"))
-        .find_map(|t| t.debugger_url)
-        .ok_or_else(|| invalid_discovery("no page target in discovery response"))
+    json.end()
+        .map_err(|_| invalid_discovery("trailing discovery data"))?;
+    page.ok_or_else(|| invalid_discovery("no local page target in discovery response"))
 }
 
 /// A CDP session over one page target's WebSocket.
@@ -332,15 +373,14 @@ mod discovery_tests {
 
     #[test]
     fn selects_a_page_from_a_complete_response() {
-        let body =
-            r#"[{"type":"worker"},{"type":"page","webSocketDebuggerUrl":"ws://127.0.0.1/page"}]"#;
+        let body = r#"[{"type":"worker"},{"type":"page","webSocketDebuggerUrl":"ws://127.0.0.1:1234/devtools/page/example"}]"#;
         let response = format!(
             "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{body}",
             body.len()
         );
         assert_eq!(
-            read_discovery_page(response.as_bytes()).unwrap(),
-            "ws://127.0.0.1/page"
+            read_discovery_page(response.as_bytes(), 1234).unwrap(),
+            "ws://127.0.0.1:1234/devtools/page/example"
         );
     }
 
@@ -348,7 +388,7 @@ mod discovery_tests {
     fn rejects_oversized_discovery_before_reading_the_body() {
         let response = format!("Content-Length: {}\r\n\r\n", MAX_DISCOVERY_BODY + 1);
         assert!(
-            read_discovery_page(response.as_bytes())
+            read_discovery_page(response.as_bytes(), 1234)
                 .unwrap_err()
                 .to_string()
                 .contains("size limit")
@@ -356,12 +396,30 @@ mod discovery_tests {
     }
 
     #[test]
+    fn requires_a_local_debugger_target_and_bounds_the_list() {
+        let others = vec!["{}"; super::MAX_DISCOVERY_TARGETS];
+        let page =
+            r#"{"type":"page","webSocketDebuggerUrl":"ws://127.0.0.1:1234/devtools/page/example"}"#;
+        let oversized = format!("[{page},{}]", others.join(","));
+        let wrong_port = format!("[{}]", page.replace(":1234/", ":4321/"));
+        let trailing = format!("[{page}] false");
+        for body in [oversized, wrong_port, trailing] {
+            let response = format!("Content-Length: {}\r\n\r\n{body}", body.len());
+            assert!(read_discovery_page(response.as_bytes(), 1234).is_err());
+        }
+    }
+
+    #[test]
     fn requires_complete_headers_and_an_exact_body_length() {
         let header = vec![b'x'; usize::try_from(MAX_DISCOVERY_HEADERS).unwrap()];
-        assert!(read_discovery_page(header.as_slice()).is_err());
-        assert!(read_discovery_page(&b"Content-Length: 12\r\n\r\n[]"[..]).is_err());
+        assert!(read_discovery_page(header.as_slice(), 1234).is_err());
+        assert!(read_discovery_page(&b"Content-Length: 12\r\n\r\n[]"[..], 1234).is_err());
         assert!(
-            read_discovery_page(&b"Content-Length: 1\r\nContent-Length: 2\r\n\r\n[]"[..]).is_err()
+            read_discovery_page(
+                &b"Content-Length: 1\r\nContent-Length: 2\r\n\r\n[]"[..],
+                1234
+            )
+            .is_err()
         );
     }
 }
