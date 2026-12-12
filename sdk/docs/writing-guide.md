@@ -1,6 +1,6 @@
 ---
 search_title: "Write and verify a developer guide | VEIL SDK"
-description: "Write an SDK tutorial or reference page, check its examples, and preview the MdDocs site before publishing to GitHub Pages."
+description: "Write an SDK tutorial or reference page, check its examples, and preview the MkDocs site before publishing to GitHub Pages."
 ---
 
 # Write and review a VEIL guide
@@ -41,23 +41,29 @@ For example, replace “Google Cloud authentication is verified” with “The o
 
 ## Preview the documentation
 
-From the repository root, build with the pinned MdDocs tooling.
+From the repository root, build with the pinned MkDocs tooling.
 
 ```sh
-uv run --python 3.9 --with-requirements sdk/docs-requirements.txt mddocs build --strict
+uv run --isolated --python 3.13 --with-requirements sdk/docs-requirements.txt mkdocs build --strict
+```
+
+The requirements file pins the complete docs environment with package hashes. When updating the builder or its extensions, edit `sdk/docs-requirements.in` and regenerate the requirements before running the strict build.
+
+```sh
+uv pip compile --upgrade --python 3.13 --universal --no-emit-index-url --generate-hashes sdk/docs-requirements.in -o sdk/docs-requirements.txt
 ```
 
 Serve the generated pages from the repository root, then open `http://127.0.0.1:8000/` in a browser.
 
 ```sh
-python3 -m http.server 8000 --bind 127.0.0.1 --directory sdk/target/mddocs
+python3 -m http.server 8000 --bind 127.0.0.1 --directory sdk/target/mkdocs
 ```
 
-Edit the Markdown under `sdk/docs/` and update `mddocs.yml` when adding a page to the navigation.
+Edit the Markdown under `sdk/docs/` and update `mkdocs.yml` when adding a page to the navigation.
 
 ## Publish on GitHub Pages
 
-In the repository’s **Settings → Pages**, select **GitHub Actions** as the build source. The Pages workflow builds the same MdDocs site when a documentation change reaches `main`. To publish the current revision again, run **Build and deploy VEIL documentation** from the Actions tab. Local previews and published project pages use relative links.
+In the repository’s **Settings → Pages**, select **GitHub Actions** as the build source. The Pages workflow builds the same MkDocs site when a documentation change reaches `main`. To publish the current revision again, run **Build and deploy VEIL documentation** from the Actions tab. Local previews and published project pages use relative links.
 
 The shared template lives in `sdk/docs-theme/`. The VEIL mark, diagrams, self-hosted fonts, and palette live in `sdk/docs/assets/`. Violet identifies information available to the judge. Copper identifies the protected value. Label both in diagrams so readers can follow the paths without relying on color.
 

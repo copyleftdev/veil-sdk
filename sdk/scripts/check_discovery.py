@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
-SITE = Path(__file__).resolve().parents[1] / "target/mddocs"
+SITE = Path(__file__).resolve().parents[1] / "target/mkdocs"
 BASE = "https://copyleftdev.github.io/veil-sdk/"
 
 

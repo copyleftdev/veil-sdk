@@ -1,4 +1,4 @@
-// The source is included by MdDocs. Native disclosure and ordinary code work without JS.
+// The source is included by MkDocs. Native disclosure and ordinary code work without JS.
 const sources = new Map();
 
 for (const file of document.querySelectorAll(".source-file")) {
