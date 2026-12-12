@@ -139,11 +139,15 @@ def core_path():
     raise RuntimeError("Linux VEIL core unavailable")
 
 
-async def gateway_call(directory, url, vault_token, lib, stage, canaries):
+def write_fixture_contract(directory, port):
     contract = json.loads((SDK / "gateway/invoice.json").read_text())
-    contract["url"] = url
+    contract["url"] = f"http://127.0.0.1:{port}/billing"
     config = directory / "invoice.json"
     config.write_text(json.dumps(contract))
+    return config, contract["tool"]
+
+
+async def gateway_call(directory, config, tool, vault_token, lib, stage, canaries):
     args = ["--contract", str(config), "--ledger", str(directory / "ledger")]
     program = str(SDK / "gateway/veil_gateway.py")
     env = {"PYTHONPATH": str(SDK / "bindings/python"), "VEIL_FFI_LIB": lib,
@@ -157,7 +161,7 @@ async def gateway_call(directory, url, vault_token, lib, stage, canaries):
     with errors.open("w") as stderr:
         async with stdio_client(params, errlog=stderr) as streams, ClientSession(*streams, read_timeout_seconds=15) as client:
             await client.initialize()
-            result = await client.call_tool(contract["tool"], {"handle": handle})
+            result = await client.call_tool(tool, {"handle": handle})
             assert not result.is_error and len(result.content) == 1
     visible = result.model_dump_json() + errors.read_text()
     assert all(secret not in visible for secret in canaries)
@@ -177,14 +181,20 @@ def main():
             app = f"http://localhost:{service.server_port}"
             password, seed = secrets.token_hex(24), secrets.token_hex(24)
             credentials = {name: secrets.token_hex(24) for name in ("veil-client", "short-lived", "veil-billing", "veil-device")}
-            config = directory / "realm.json"
-            config.write_text(json.dumps(realm(app, password, seed, credentials)))
-            config.chmod(0o644)  # Keycloak's unprivileged UID reads this file inside the private directory.
+            config, tool = write_fixture_contract(directory, service.server_port)
             stage = "keycloak-discovery"
+            # Import atomically into private tmpfs. Only the public tool contract lives on the host.
+            import_dir = "/opt/keycloak/data/import"
             keycloak = stack.enter_context(DockerContainer(KEYCLOAK)
-                        .with_volume_mapping(str(config), "/opt/keycloak/data/import/realm.json", "ro")
+                        .with_kwargs(tmpfs={import_dir: "rw,noexec,nosuid,nodev,uid=1000,mode=0700"},
+                                     entrypoint="/bin/bash")
                         .with_bind_ports(8080, ("127.0.0.1", None))
-                        .with_command(["start-dev", "--import-realm"]))
+                        .with_command(["-c", 'until [ -s /opt/keycloak/data/import/realm.json ]; do sleep 0.1; done; '
+                                       'exec /opt/keycloak/bin/kc.sh start-dev --db=dev-mem --import-realm']))
+            subprocess.run(["docker", "exec", "-i", keycloak.get_wrapped_container().id, "/bin/bash", "-c",
+                            f"umask 077 && cd {import_dir} && cat > realm.tmp && mv realm.tmp realm.json"],
+                           input=json.dumps(realm(app, password, seed, credentials)), text=True,
+                           capture_output=True, check=True, timeout=10)
             issuer = Issuer(f"http://127.0.0.1:{keycloak.get_exposed_port(8080)}/realms/veil-gym", credentials)
             stack.callback(issuer.http.close)
             service.issuer = issuer
@@ -260,15 +270,14 @@ def main():
             stage = "gateway-authorized-bearer"
             vault_token = start_vault(stack, directory, service.account, tokens["access_token"])
             canaries = (service.account, tokens["access_token"], vault_token, seed, password, *credentials.values())
-            billing = f"http://127.0.0.1:{service.server_port}/billing"
-            value = asyncio.run(gateway_call(directory, billing, vault_token, lib, stage, canaries))
+            value = asyncio.run(gateway_call(directory, config, tool, vault_token, lib, stage, canaries))
             assert value == "paid" and service.receipts == [True]
             report.append({"case": stage, "gateway": value, "resource_accepted": True})
             stage = "gateway-during-issuer-outage"
             container = keycloak.get_wrapped_container()
             container.pause()
             try:
-                value = asyncio.run(gateway_call(directory, billing, vault_token, lib, stage, canaries))
+                value = asyncio.run(gateway_call(directory, config, tool, vault_token, lib, stage, canaries))
                 assert value == "unavailable" and service.receipts == [True, "issuer_unavailable"]
             finally:
                 container.unpause()
@@ -279,7 +288,7 @@ def main():
                                                          "token_type_hint": "refresh_token"})
             revoke.raise_for_status()
             assert issuer.introspect(tokens["access_token"])["active"] is False
-            value = asyncio.run(gateway_call(directory, billing, vault_token, lib, stage, canaries))
+            value = asyncio.run(gateway_call(directory, config, tool, vault_token, lib, stage, canaries))
             assert value == "unavailable" and service.receipts == [True, "issuer_unavailable", False]
             report.append({"case": stage, "gateway": value, "resource_accepted": False})
     except Exception as exc:
