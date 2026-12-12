@@ -1,11 +1,15 @@
 ---
-search_title: "VEIL architecture | How a protected browser fill works"
-description: "Trace a case reference from vault registration to a verified browser field. Follow the model request separately and inspect each component in the Rust SDK."
+search_title: "VEIL architecture | How grants authorize a protected operation"
+description: "Follow a handle, a grant, and a protected value from request to delivery. Compare the browser SDK and the MCP-to-HTTP protocol gym at each boundary."
 ---
 
-# Inside a protected fill
+# How a grant authorizes a protected operation
 
-Follow a case reference through a support portal. The application holds the reference, the model selects the search field, and the worker checks whether the live form may receive that value. Two paths meet at that decision. Select a component in the diagram to inspect its code, or [browse all components](#find-the-implementation).
+<span id="inside-a-protected-fill"></span>
+
+A model can ask to use an account ID without seeing the ID itself. It works with a **handle**, a reference to the protected value. The application supplies a **grant** that binds that handle to a subject, a destination, and a lease. Before releasing the value, trusted code checks the requested operation against the grant.
+
+The browser SDK uses this contract to fill a field. The protocol gym uses the same Rust grant kernel to look up an invoice through an MCP tool and an HTTP service. Follow the six steps below or [compare the two implementations](#how-the-adapters-map-to-a-grant).
 
 <nav class="provider-strip" aria-label="Vault adapter evidence" markdown="1">
 
@@ -19,9 +23,9 @@ Follow a case reference through a support portal. The application holds the refe
 <div class="walk" markdown="1">
 <figure class="signal" markdown="1">
 
-![The browser sends an observation to the worker. The judge chooses a field through the decision path. The provider and vault supply the value through the custody path.](assets/sequence.svg)
+![The host prepares context for the caller, checks the requested operation against a grant, then delivers the protected value to the approved destination.](assets/sequence.svg)
 
-<figcaption><span data-counter>Protected fill</span><strong data-title>Follow the decision and the value</strong></figcaption>
+<figcaption><span data-counter>Protected operation</span><strong data-title>Follow the decision and the value</strong></figcaption>
 <nav class="signal-controls" hidden aria-label="Walkthrough chapters">
 <button type="button" data-back aria-label="Previous chapter">←</button>
 <div class="step-links"></div>
@@ -32,21 +36,25 @@ Follow a case reference through a support portal. The application holds the refe
 
 <section class="chapter" markdown="1">
 
-## Observe the page
+<span id="observe-the-page"></span>
 
-The browser adapter reads the current page and returns a structured observation to the worker. The application has already registered the case reference or a provider reference with the vault. Registration returns a random, kind-labelled handle. The application maps the field name to that handle with `Worker::filling`. Registering a provider reference performs no remote read.
+## Describe the operation
 
-[Inspect the adapter and DOM measurement](architecture/browser.md)
+What is the caller trying to do, for whom, and where would the value go? The host collects the facts it will need to answer those questions. A browser adapter can measure a form’s effective destination. The invoice tool knows its HTTP method, account field, and billing origin from its implementation. In both cases the application defines the approved subject and destination before the request.
+
+[Inspect browser measurement](architecture/browser.md) · [Follow the invoice lookup](run-the-protocol-gym.md#follow-one-invoice-lookup)
 
 </section>
 
 <section class="chapter" markdown="1">
 
-## Project the model request
+<span id="project-the-model-request"></span>
 
-The worker combines the observation with the task. Projection selects supported fields, replaces known protected values with their handles, and filters page text using the configured vocabulary. The application can declare private field labels and value patterns for its workflow. Discovery protects recognized values and their literal echoes within the request. With `Goal::FillForm`, the judge receives a form instruction that can name the registered handles. The raw browser observation stays on the worker side.
+## Expose the handle
 
-[Trace schema selection and redaction](architecture/projection.md)
+The caller needs enough context to choose an operation. In the browser SDK, projection replaces known protected values with handles and filters text according to the application’s policy. In the protocol gym, the MCP tool accepts one argument, an invoice handle. The account ID and bearer token stay in the tool process until it makes the authorized request.
+
+[Trace browser projection](architecture/projection.md) · [Inspect the MCP tool signature](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/scripts/protocol_gym/tool_server.py)
 
 <div class="check-link" markdown="1">
 
@@ -58,31 +66,39 @@ The worker combines the observation with the task. Projection selects supported 
 
 <section class="chapter" markdown="1">
 
-## Choose the field
+<span id="choose-the-field"></span>
 
-The judge returns a typed decision. A fill identifies the browser element by index and names the field. The worker uses the field name to look up its vault handle. These identifiers serve different purposes. The browser index identifies where the adapter should act. The vault handle identifies which grant the worker must check.
+## Request an action
 
-[Inspect the judge protocol and decision branches](architecture/worker.md#interpret-the-decision)
+The browser judge names a field and selects an element by index. The worker resolves the field name to a vault handle. In the MCP example the client calls `invoice_status` with `invoice-ref`. In either case, choosing an action starts an authorization check. Possessing the handle alone gives the caller no access to the value.
 
-</section>
-
-<section class="chapter" markdown="1">
-
-## Check the destination
-
-The worker asks the adapter to measure the live field. The grant checks the session subject, field and page origins, field name, effective submit method and action origin, page digest, lease, and whether the adapter could verify the destination. A refusal here ends the attempt before the provider receives a read request.
-
-[Inspect the ordered grant checks](architecture/grant.md)
+[Inspect browser decisions](architecture/worker.md#interpret-the-decision) · [Inspect the MCP exchange](run-the-protocol-gym.md)
 
 </section>
 
 <section class="chapter" markdown="1">
 
-## Read and recheck
+<span id="check-the-destination"></span>
 
-For an external source, the vault now reads with the provider’s configured identity. While it waits, the form can change. The worker measures the destination again and the vault authorizes that new observation before releasing the value. A locally stored value uses the initial check and skips the network read. [Compare provider contracts](provider-reference.md)
+## Check the grant
 
-[Follow a provider read through the vault](architecture/vault.md#when-a-grant-is-spent)
+The host submits the grant and the current facts to the Rust kernel. The kernel compares the handle, session subject, destination, method, and context, then checks the lease deadline and spent state. It returns either a refusal or permission to release to the specified destination. The host supplies those facts and owns the mutable lease state.
+
+The browser binds the context to a page digest. The invoice tool uses the HTTP path in that same slot, so changing the path fails even when the origin and method match.
+
+[Inspect the exact checks and refusal order](architecture/grant.md)
+
+</section>
+
+<section class="chapter" markdown="1">
+
+<span id="read-and-recheck"></span>
+
+## Obtain the value
+
+The source determines what can change before release. When the browser vault must wait for an external provider, the worker measures the destination again after the read. If the destination has changed, the vault withholds the value and the lease remains available. A locally held value needs no provider round trip. The invoice tool keeps its synthetic account and token locally and consumes its single-use lease under a lock before sending the HTTP request.
+
+[Follow an external read through the vault](architecture/vault.md#when-a-grant-is-spent)
 
 <div class="check-link" markdown="1">
 
@@ -94,11 +110,13 @@ For an external source, the vault now reads with the provider’s configured ide
 
 <section class="chapter" markdown="1">
 
-## Fill the field
+<span id="fill-the-field"></span>
 
-The vault spends a single-use grant at release. The worker gives the plaintext to the browser adapter in a fill action. Read failures and refused second checks leave the grant available. An adapter error after release requires a fresh grant to try again. A successful sign-in or benefits lookup still needs its own application-level check. [See the release model](release-model.md)
+## Deliver and verify
 
-[Inspect the action dispatched to the browser](architecture/browser.md#execute-the-chosen-action)
+The browser adapter writes the value to the approved field. The invoice tool sends the account in the HTTP body and the token in a header. It returns only a recognized invoice status on success. A lost acknowledgment can leave the caller uncertain even after the destination received the value. Both gyms inspect the destination independently and check that replaying a spent grant cannot deliver the value a second time.
+
+[Inspect browser dispatch](architecture/browser.md#execute-the-chosen-action) · [Inspect protocol receipts and replay](run-the-protocol-gym.md#replayed-invariants)
 
 <div class="check-link" markdown="1">
 
@@ -111,9 +129,20 @@ The vault spends a single-use grant at release. The worker gives the plaintext t
 </div>
 </div>
 
+## How the adapters map to a grant
+
+| Contract | Browser SDK | MCP and HTTP protocol gym |
+| --- | --- | --- |
+| Caller’s request | Select a field for a protected fill. The worker resolves its handle. | Call `invoice_status` with an invoice handle over MCP stdio. |
+| Approved destination | The field, its origin, the effective submit method and action origin, and the page digest. | The billing origin, POST method, account field, and invoice-status path. |
+| Who enforces single use? | The vault records consumption when it releases the value to the worker. | The tool process serializes the grant check and consumption before dispatch. |
+| Evidence of delivery | A separate browser connection inspects the field. | The billing fixture records exact receipt. The driver checks both MCP streams and tool stderr for the canaries. |
+
+The browser adapter ships with the SDK. The MCP tool is a test fixture that demonstrates how another host can use the kernel. Its lease state lasts for one tool process. [Browser adapter internals](architecture/browser.md) · [Protocol gym source and runbook](run-the-protocol-gym.md)
+
 ## Vault adapter evidence
 
-The provider identity determines which secret the adapter can read. VEIL separately checks which browser field may receive it. The gym exercises these contracts with synthetic secrets.
+The provider identity determines which secret the adapter can read. The grant controls the destination to which the host may release that value. The gym exercises these contracts with synthetic secrets.
 
 <div class="run-receipt" markdown="1">
 
@@ -166,19 +195,19 @@ Production IAM, KMS policies, regional endpoints, and account bindings require v
 ## Find the implementation
 
 <figure class="map" markdown="1">
-<figcaption>System map · External-provider fill</figcaption>
+<figcaption>System map · Grant and value handoff</figcaption>
 <div class="route" markdown="1">
 
 **Decision path**
 
-[Browser observation](#observe-the-page) → [Projection](#project-the-model-request) → [Judge](#choose-the-field) → [Worker](#check-the-destination)
+[Operation context](#describe-the-operation) → [Caller-visible context](#expose-the-handle) → [Requested action](#request-an-action) → [Grant decision](#check-the-grant)
 
 </div>
 <div class="route custody" markdown="1">
 
 **Value path**
 
-[Secret provider](#read-and-recheck) → [Vault](#read-and-recheck) → [Worker](#fill-the-field) → [Browser field](#fill-the-field)
+[Value source](#obtain-the-value) → [Trusted host](#obtain-the-value) → [Approved destination](#deliver-and-verify)
 
 </div>
 </figure>
@@ -186,6 +215,7 @@ Production IAM, KMS policies, regional endpoints, and account bindings require v
 | Component | Follow the implementation |
 | --- | --- |
 | [Browser adapter and CDP transport](architecture/browser.md) | How does a DOM control acquire an index, and how is its destination measured? |
+| [MCP tool and HTTP service](run-the-protocol-gym.md) | How does an invoice handle become an authorized HTTP request, and which results reach the client? |
 | [Projection](architecture/projection.md) | Which fields, values, and echoes reach the judge? |
 | [Sensitivity policy and cohorts](architecture/policy.md) | Which rule wins, and how are combinations of attributes counted? |
 | [Worker and judge](architecture/worker.md) | How does a decision become an action or a terminal outcome? |
@@ -197,12 +227,12 @@ Production IAM, KMS policies, regional endpoints, and account bindings require v
 
 ## Compare three release outcomes
 
-Suppose the application authorizes one POST to the support portal. Select a case to see which step can complete.
+Suppose the application grants one use of an account identifier. Select a case to see when the caller can retry.
 
 <details class="case" name="release-case" open markdown="1">
-<summary>The approved form stays in place</summary>
+<summary>The HTTP service receives the approved request</summary>
 
-**Read → recheck → release → fill.** Both observations match. The vault spends the grant, and the browser adapter receives the ID for the fill.
+The invoice tool checks the grant and sends the request. Billing records one delivery and the caller receives the invoice status.
 
 </details>
 <details class="case" name="release-case" markdown="1">
@@ -212,18 +242,18 @@ Suppose the application authorizes one POST to the support portal. Select a case
 
 </details>
 <details class="case" name="release-case" markdown="1">
-<summary>The model requests another fill after release</summary>
+<summary>The caller retries after the response is lost</summary>
 
-**Check → refuse.** The vault finds a spent single-use grant and returns `Denied::AlreadySpent`. The provider receives no second read request.
+The invoice tool reports `unavailable` after billing receives the request and closes the connection. The second call returns `lease_consumed`. Billing still has exactly one receipt.
 
 </details>
 
 ## What the boundary depends on
 
-**The adapter supplies the facts.** The grant checks the measurement it receives. An adapter that misreports the effective destination undermines that check. Once the authorized page receives a value, code on that page can read it.
+**The adapter supplies the facts.** The grant checks the measurement it receives. An adapter that misreports the effective destination undermines that check. The authorized recipient can read the value once it arrives, whether the recipient is a page or an HTTP service.
 
 **Allowed context can still be identifying.** In one dental fixture, payer and procedure history together distinguished all 60 synthetic members. [Medical fixture coverage and PHI limits](medical-phi.md)
 
 Caller-approved free text can also contain an opaque credential that lacks enough context for discovery. Review what each task admits to the judge.
 
-**Check each claim at its own boundary.** The quickstart records the judge’s requests and the adapter’s actions. The provider gym adds a live browser, disposable services, and replay checks. Hosted identities and permissions need verification in their target environment. [Run the example](quickstart.md) · [Inspect the gym](run-the-provider-gym.md)
+**Check each claim at its own boundary.** The quickstart records the judge’s requests and the adapter’s actions. The provider gym adds a live browser, disposable services, and replay checks. The protocol gym adds a tool transcript and an independent HTTP receipt. Hosted identities and permissions need verification in their target environment. [Run the example](quickstart.md) · [Inspect the gym](run-the-provider-gym.md)
