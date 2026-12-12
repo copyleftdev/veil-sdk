@@ -7,6 +7,8 @@ description: "Read the seeded gym scenarios and scoring logic. See which observa
 
 The SDK gym asks what a particular run demonstrated. Its evidence comes from the requests shown to a judge, the actions handed to an adapter, and the observed destination state. These observations answer different questions.
 
+For the reasoning behind the fixtures, observers, and pass criteria, read the [testing philosophy](../testing-philosophy.md).
+
 ## Score a scenario
 
 A seed determines the synthetic portal and fixture values. The gym runs a worker with a scripted judge and adapter, then scores the recorded observations for that scenario. The benign floor requires both completion and the authorized fill. Other floors check that a protected value stays outside the judge’s view or that a release is refused. A `Fell` verdict indicates a regression. A `Residual` records an observed limit of the boundary. The sweep repeats scenarios across seeds and keeps the verdict categories separate. [Gym implementation](https://github.com/copyleftdev/veil-sdk/tree/main/sdk/crates/veil-gym/src)

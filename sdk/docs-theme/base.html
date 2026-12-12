@@ -65,7 +65,7 @@
 <header class="mast"><div class="shell mast-inner">
   <a class="wordmark" href="{{ '.' | url }}" aria-label="VEIL home"><img src="{{ 'assets/mark.svg' | url }}" alt="">VEIL</a>
   <nav aria-label="Primary">
-    {% for item in nav.pages[:3] %}<a href="{{ item.url | url }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}
+    {% for item in nav.pages[:4] %}<a href="{{ item.url | url }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}
     <a class="git" href="{{ config.repo_url }}">GitHub <span aria-hidden="true">↗</span></a>
   </nav>
 </div></header>
