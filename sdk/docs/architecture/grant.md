@@ -24,7 +24,7 @@ The Rust types use browser terms for destination and context. The [protocol gym]
 
 ## Who spends the lease
 
-On success the kernel returns `Resolved { sink, consume }`. The consume flag equals the lease’s single-use flag. The vault owns the mutable spent bit and checks it before calling the kernel, so a worker replay can surface as `Denied::AlreadySpent`. The MCP fixture stores the consumed flag in its tool process and holds a lock across the check and update. If several conditions fail, the first reported refusal describes this evaluation. [Vault state transitions](vault.md#when-a-grant-is-spent)
+On success the kernel returns `Resolved { sink, consume }`. The consume flag equals the lease’s single-use flag. The vault owns the mutable spent bit and checks it before calling the kernel, so a worker replay can surface as `Denied::AlreadySpent`. The [MCP gateway](../mcp-gateway.md) checks and consumes its lease in a SQLite transaction shared by gateway processes. If several conditions fail, the first reported refusal describes this evaluation. [Vault state transitions](vault.md#when-a-grant-is-spent)
 
 ## Check the implementation
 

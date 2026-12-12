@@ -59,6 +59,8 @@ VEIL runs its checks on GitHub Actions. GitHub’s CodeQL scans the code, Google
 
 ## What does your agent need to do?
 
+For an HTTP lookup, the [MCP gateway](mcp-gateway.md) lets an agent call a tool by handle while the gateway reads the account and bearer credential from Vault.
+
 | Workflow | How to use VEIL |
 | --- | --- |
 | Look up a support case | Register the case reference and approve the search form. Check that the adapter received the reference and the judge never saw it. [Run the case lookup](quickstart.md#try-one-fill-locally) |

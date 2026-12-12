@@ -15,26 +15,26 @@ From the repository root, with Docker running and `uv` installed, run:
 uv run --script sdk/scripts/protocol_gym.py > protocol-replay.json
 ```
 
-The first build downloads pinned container images, the Rust workspace dependencies, and Python wheels. Testcontainers starts a billing fixture and a driver in a shared loopback namespace with no external network or published ports. Each case starts a fresh MCP tool process, grant, synthetic account ID, and bearer token. The runner removes its containers and temporary image tag on exit. Docker can reuse the build cache on the next run.
+The first build downloads pinned container images, the Rust workspace dependencies, and Python wheels. Testcontainers starts HashiCorp Vault 2.2.2, a billing fixture, and a driver in a shared loopback namespace with no external network or published ports. Each run seeds a synthetic account and bearer token into Vault. Each case issues a fresh grant and starts the source-distributed gateway with a private SQLite ledger. The runner removes its containers and temporary image tag on exit. Docker can reuse the build cache on the next run.
 
-A successful command exits zero and writes one JSON row per case under `cases`. Each row records the tool result, the billing and redirect receipt counts, and the canary scan result. A failed invariant exits nonzero. In GitHub Actions, open **MCP and HTTP protocol contracts** in the SDK workflow and download **protocol-replay** from the run’s artifacts.
+A successful command exits zero and writes one JSON row per case under `cases`. Each row records the tool result, the billing and redirect receipt counts, the count of Vault CLI reads, and the canary scan result. A failed invariant exits nonzero. In GitHub Actions, open **MCP and HTTP protocol contracts** in the SDK workflow and download **protocol-replay** from the run’s artifacts.
 
 ## Follow one invoice lookup
 
 1. An MCP client initializes a stdio session, lists the tools, and calls `invoice_status` with an opaque handle. Both peers use the [official MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk).
-2. The gym tool calls VEIL’s compiled Rust grant kernel through the Python binding. It maps the HTTP origin, POST method, account field, trusted session subject, endpoint path, and fixture time into the existing grant contract. The path occupies the digest slot. A process-local lock protects the check and single-use lease consumption.
-3. The approved tool sends the synthetic bearer token in an HTTP header and the account in a JSON body. The billing fixture independently checks both exact values, the method, and the path. The tool admits only `open` or `paid` from a successful response.
-4. The driver scans both directions of the MCP wire and the tool’s stderr for both canaries. It checks the billing receipts through a separate control port. A second HTTP origin counts redirect deliveries. A positive control verifies this counter before the first scenario.
+2. The trusted launcher supplies the tenant and member. The gateway checks the issued grant against those values, its expiry, and the complete tool contract using the compiled Rust kernel. A changed endpoint, Vault reference, or response policy invalidates the approval.
+3. The gateway reads both strings from the scoped Vault record, rechecks the grant, and spends it in SQLite before dispatch. Billing checks the exact header and JSON body. The client receives one allowed status.
+4. The driver scans both MCP streams and gateway stderr for the account ID, API token, and Vault access token. It counts CLI reads and queries an independent billing receipt. A second HTTP origin records redirect deliveries. [Run the gateway with your own contract](mcp-gateway.md)
 
 ## Replayed invariants
 
 | Schedule or input | Required observation |
 | --- | --- |
 | Approved lookup with private fields in the response | The client receives `paid`. Billing receives the exact account and token once. |
-| Unknown handle, changed tenant, changed endpoint path, or clock at expiry | The kernel returns the matching refusal. Billing receives zero requests. |
-| Two calls issued concurrently on one lease | One call returns `paid`, one returns `lease_consumed`, and billing records one request. |
+| Unknown handle, changed tenant, changed contract, or expired grant | The kernel returns the matching refusal. Billing receives zero requests and the gateway makes zero Vault reads. |
+| Two gateway processes issue calls concurrently on one lease | One call returns `paid`, one returns `lease_consumed`, and billing records one request. |
 | HTTP 307 redirect | Billing receives one request. The redirect origin receives zero. The client receives `unavailable`. |
 | HTTP 503 with private diagnostics, malformed JSON, or a private value in the status field | The client receives `unavailable`. Neither canary appears on the MCP wire or in tool stderr. |
 | Connection closed after delivery | The next call returns `lease_consumed`. Billing still has one receipt. |
 
-Every case that reaches billing also attempts a replay. The gym uses a fixed clock and explicit fault schedules so a failing case can be reproduced by name. Its scope is one read-only tool, MCP over stdio, and plaintext loopback HTTP. The adapter and lease storage are test fixtures. TLS, remote MCP transports, persistent grants across process restarts, and other protocol families have separate coverage requirements.
+Every case that reaches billing retries the handle after restarting the gateway. A TLS fixture accepts a request with its trusted certificate and records zero requests when the certificate is untrusted. The suite also tests expiry during a delayed Vault read, verifies recovery from a failed Vault read and runs a second tool contract against a different HTTP path and result field. The evidence covers local stdio, HTTP and HTTPS loopback services, and the checked-out gateway code.

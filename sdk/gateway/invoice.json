@@ -1,0 +1,16 @@
+{
+  "tool": "invoice_status",
+  "identity": "launcher_session",
+  "method": "POST",
+  "url": "http://127.0.0.1:8101/v1/invoices/status",
+  "vault": {
+    "mount": "secret",
+    "path": "billing/demo",
+    "account_field": "account",
+    "bearer_field": "token"
+  },
+  "body_field": "account",
+  "response_field": "status",
+  "allowed_values": ["open", "paid"],
+  "retry": "single_use"
+}
