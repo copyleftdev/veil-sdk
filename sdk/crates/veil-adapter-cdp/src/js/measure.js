@@ -3,13 +3,7 @@
 // any <base>) and sink_verified=false when a submit handler makes the destination unprovable.
 // Expects window.__veilListeners to have been installed on the new document (instrument.js).
 (() => {
-  const FIELD = __FIELD__;
-  const byName = (n) => [...document.querySelectorAll("input, textarea, select")].find((e) => {
-    const a = e.getAttribute("aria-label");
-    const l = e.labels && e.labels[0] ? e.labels[0].textContent.trim() : "";
-    return a === n || l === n || e.name === n || (e.getAttribute("placeholder") || "") === n;
-  });
-  const el = byName(FIELD);
+  const el = (__RESOLVE_FIELD__)(__TARGET__);
   if (!el) return { found: false };
   const form = el.form;
   const origin = location.origin;

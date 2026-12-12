@@ -3,7 +3,12 @@
 // it survives re-observation), its role, accessible name, offered operations and value-presence.
 // Passwords are reported by presence, never by value. Evaluated via CDP Runtime.evaluate.
 (() => {
-  const cache = (window.__veilObserve ||= { ids: new WeakMap(), nodes: new Map(), next: 0 });
+  const cache = (window.__veilObserve ||= {
+    ids: new WeakMap(),
+    nodes: new Map(),
+    next: 0,
+    documentId: Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-")
+  });
   for (const [id, el] of cache.nodes) if (!el.isConnected) cache.nodes.delete(id);
   const handle = (el) => {
     if (!cache.ids.has(el)) cache.ids.set(el, cache.next++);
@@ -44,5 +49,5 @@
     elements.push({ index: handle(el), label: name(el), role: r, operations: ops, value });
   }
   const text = (document.body?.innerText || "").slice(0, 8000);
-  return { elements, page: { text, title: document.title, url: location.href }, recent_actions: [] };
+  return { documentId: cache.documentId, elements, page: { text, title: document.title, url: location.href }, recent_actions: [] };
 })()

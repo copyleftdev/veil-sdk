@@ -2,15 +2,8 @@
 // triggers submit with egress blocked. On pagehide, save this probe's evidence for the
 // same-origin read after navigation. Keep the original field values only in this document.
 (async () => {
-  const FIELD = __FIELD__;
   const MARK = "VEILPROBE";
-  const byName = (n) =>
-    [...document.querySelectorAll("input, textarea, select")].find((e) => {
-      const a = e.getAttribute("aria-label");
-      const l = e.labels && e.labels[0] ? e.labels[0].textContent.trim() : "";
-      return a === n || l === n || e.name === n || (e.getAttribute("placeholder") || "") === n;
-    });
-  const el = byName(FIELD);
+  const el = (__RESOLVE_FIELD__)(__TARGET__);
   if (!el) return { found: false };
   const form = el.form;
   if (!form) return { found: true, noform: true };

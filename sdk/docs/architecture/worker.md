@@ -23,7 +23,7 @@ If the loop completes its step budget without a terminal decision, the current i
 
 ## Dispatch a fill
 
-The decision carries two pieces of addressing information. `field` looks up a vault handle under the application’s `filling` mapping and selects the sink to measure. The numeric `handle` goes into the final browser action. An unknown field mapping stops dispatch before measurement. The worker builds an `Observation` from the session, step, and live measurement. It supplies a second measurement callback to `Vault::release_for_fill`. Only a successful return is converted into plaintext for `Action::Fill`. [Browser execution](browser.md#execute-the-chosen-action) · [Vault release](vault.md)
+The decision carries two pieces of addressing information. `field` looks up a vault handle under the application’s `filling` mapping and selects the sink to measure. The worker passes the numeric `handle` and field name into both fill measurements. The final browser action uses that same handle. An unknown field mapping stops dispatch before measurement. The worker builds an `Observation` from the session, step, and live measurement. It supplies a second measurement callback to `Vault::release_for_fill`. Only a successful return is converted into plaintext for `Action::Fill`. [Browser execution](browser.md#execute-the-chosen-action) · [Vault release](vault.md)
 
 ## Check the implementation
 

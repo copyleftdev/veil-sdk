@@ -15,11 +15,13 @@ A fill crosses the browser boundary twice. First the worker asks where the value
 
 `measure_sink(field)` looks up the named control and reads its owning form. The selected submit control can override the form’s method and action. The script resolves the effective URL against the document base and records page origin, field origin, method, action origin, and a structural page digest. A missing field yields `FieldNotFound`. A present field whose destination cannot be established can yield a measurement with `sink_verified = false`. These reach different branches in the worker. [Grant decisions](grant.md)
 
+For a worker fill, `measure_fill(handle, field)` also verifies that the named field is the connected DOM node at the selected handle in the observed document. The worker uses this operation on both sides of an external provider read. A replacement field or a document change ends the attempt even if the form still has the approved structure. Custom adapters with replaceable targets should implement this method. The trait default calls their existing `measure_sink` implementation.
+
 An optional dynamic measurement can supply additional evidence when the static measurement is inconclusive. It is off at attachment. A client-side result leaves the network sink unverified. Transport errors and malformed measurements propagate as adapter failures.
 
 ## Execute the chosen action
 
-`execute` passes a serialized `Action` to the page. The action script resolves its numeric index in the observation cache. For a fill it sets the value and dispatches input and change events. A missing cached node produces an unsuccessful action result. The worker has already received the released value at this point. Adapter implementers must preserve the association between the measured field and the indexed execution target. [Worker dispatch](worker.md#dispatch-a-fill)
+`execute` passes a serialized `Action` to the page. The action script resolves its numeric index in the observation cache. For a measured fill, the action script checks the document, field, and connected node again in the same JavaScript evaluation as the value assignment. A measured write uses its binding once. Retrying requires a fresh successful handle-aware measurement. A successful assignment dispatches input and change events. A missing cached node produces an unsuccessful action result. The worker has already received the released value at this point. Adapter implementers must preserve the association between the measured field and the indexed execution target. [Worker dispatch](worker.md#dispatch-a-fill)
 
 ## Check the implementation
 
@@ -60,7 +62,7 @@ From `sdk/`, run `cargo test --locked -p veil-adapter-cdp --test adapter`. The m
 
 </details>
 
-<details id="destination-measurement" class="source-file" data-symbols="const byName|const rawAction|const struct" markdown="1">
+<details id="destination-measurement" class="source-file" data-symbols="const el|const rawAction|const struct" markdown="1">
 <summary>Destination measurement · <code>measure.js</code></summary>
 
 [Open sdk/crates/veil-adapter-cdp/src/js/measure.js on GitHub](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/crates/veil-adapter-cdp/src/js/measure.js)
