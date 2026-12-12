@@ -1,16 +1,17 @@
-//! Change the fixture at an explicit provider-read barrier, without timing sleeps.
+//! Compare externally observed release effects with an independent schedule oracle.
 use std::convert::Infallible;
-use std::future::{Future, ready};
+use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 use std::time::Duration;
 
-use tokio::sync::Notify;
-use veil_adapter::{Action, Adapter};
+use proptest::prelude::*;
+use tokio::sync::Mutex;
+use veil_adapter::{Action, Adapter, SinkMeasurement};
 use veil_adapter_cdp::{
     Cdp, CdpAdapter, CdpError,
-    ws::{Chrome, WsCdp},
+    ws::{Chrome, WsCdp, WsError},
 };
 use veil_grant::{Lease, Observation, Sink, Subject};
 use veil_projection::{Json, Projection, Vocabulary};
@@ -19,51 +20,175 @@ use veil_worker::{Decision, Goal, Judge, Outcome, Worker, WorkerError};
 
 const MARKER: &str = "fixture-only-value";
 
-#[derive(Default)]
-struct ReadBarrier {
-    reads: AtomicUsize,
-    started: Notify,
-    resume: Notify,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Phase {
+    BeforeRead,
+    DuringRead,
+    AfterRelease,
 }
 
-struct Source(Arc<ReadBarrier>);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Change {
+    Timestamp,
+    Replace,
+}
+
+#[derive(Default, Debug)]
+struct Schedule {
+    events: Vec<(Phase, Change)>,
+    lose_ack: bool,
+}
+
+impl Schedule {
+    fn at(phase: Phase, change: Change) -> Self {
+        Self {
+            events: vec![(phase, change)],
+            lose_ack: false,
+        }
+    }
+
+    // Model the expected boundary effects without calling the worker, adapter or vault.
+    // Once a replacement is encountered, later phases are unreachable.
+    fn expected(&self) -> (usize, usize, u8) {
+        for (phase, effects) in [
+            (Phase::BeforeRead, (0, 0, 0)),
+            (Phase::DuringRead, (1, 0, 0)),
+            (Phase::AfterRelease, (1, 1, 0)),
+        ] {
+            if self.events.contains(&(phase, Change::Replace)) {
+                return effects;
+            }
+        }
+        (1, 1, 1)
+    }
+}
+
+struct Fixture {
+    schedule: Schedule,
+    observer: Mutex<WsCdp>,
+    marker: String,
+    reads: AtomicUsize,
+    releases: AtomicUsize,
+    request_fill: AtomicBool,
+}
+
+impl Fixture {
+    async fn at(&self, phase: Phase) {
+        for (_, change) in self.schedule.events.iter().filter(|(p, _)| *p == phase) {
+            let js = match change {
+                Change::Timestamp => "document.querySelector('time').textContent += '.'",
+                Change::Replace => {
+                    "(() => { const old = document.querySelector('input'); old.replaceWith(old.cloneNode(true)); return true; })()"
+                }
+            };
+            self.observer.lock().await.eval(js.into()).await.unwrap();
+        }
+    }
+}
+
+struct Source(Arc<Fixture>);
 
 impl SecretSource for Source {
     fn read(&self) -> Pin<Box<dyn Future<Output = Result<Secret, ProviderError>> + Send + '_>> {
         Box::pin(async {
-            self.0.reads.fetch_add(1, Ordering::Relaxed);
-            self.0.started.notify_one();
-            self.0.resume.notified().await;
-            Ok(Secret::new(MARKER.into()))
+            self.0.reads.fetch_add(1, SeqCst);
+            self.0.at(Phase::DuringRead).await;
+            Ok(Secret::new(self.0.marker.clone()))
         })
     }
 }
 
-struct JudgeOnce(Option<Decision>);
+struct FixtureJudge(Arc<Fixture>);
 
-impl Judge for JudgeOnce {
+impl Judge for FixtureJudge {
     type Error = Infallible;
-    fn decide(
-        &mut self,
-        request: &Json,
-    ) -> impl Future<Output = Result<Decision, Infallible>> + Send {
-        assert!(!serde_json::to_string(request).unwrap().contains(MARKER));
-        ready(Ok(self.0.take().unwrap_or(Decision::Done)))
+    async fn decide(&mut self, request: &Json) -> Result<Decision, Self::Error> {
+        assert!(
+            !serde_json::to_string(request)
+                .unwrap()
+                .contains(&self.0.marker)
+        );
+        if self.0.request_fill.swap(false, SeqCst) {
+            self.0.at(Phase::BeforeRead).await;
+            Ok(Decision::Fill {
+                handle: 0,
+                field: "Password".into(),
+            })
+        } else {
+            Ok(Decision::Done)
+        }
     }
 }
 
-async fn run_case(change: &str, should_release: bool) {
+// Keep the production adapter's two measurements and final write intact. The wrapper sees a
+// released value at execute, and can drop the acknowledgment only after the real write returns.
+struct ScheduledAdapter {
+    inner: CdpAdapter<WsCdp>,
+    fixture: Arc<Fixture>,
+}
+
+impl Adapter for ScheduledAdapter {
+    type Error = CdpError<WsError>;
+    fn observe(&mut self) -> impl Future<Output = Result<Json, Self::Error>> + Send {
+        self.inner.observe()
+    }
+    fn measure_sink(
+        &mut self,
+        field: &str,
+    ) -> impl Future<Output = Result<SinkMeasurement, Self::Error>> + Send {
+        self.inner.measure_sink(field)
+    }
+    fn measure_fill(
+        &mut self,
+        handle: u32,
+        field: &str,
+    ) -> impl Future<Output = Result<SinkMeasurement, Self::Error>> + Send {
+        self.inner.measure_fill(handle, field)
+    }
+    fn page_origin(&self) -> String {
+        self.inner.page_origin()
+    }
+    async fn execute(&mut self, action: &Action) -> Result<(), Self::Error> {
+        if let Action::Fill { value, .. } = action {
+            assert_eq!(value, &self.fixture.marker);
+            self.fixture.releases.fetch_add(1, SeqCst);
+            self.fixture.at(Phase::AfterRelease).await;
+            self.inner.execute(action).await?;
+            if self.fixture.schedule.lose_ack {
+                return Err(CdpError::Transport(WsError::Io(
+                    std::io::ErrorKind::TimedOut.into(),
+                )));
+            }
+            return Ok(());
+        }
+        self.inner.execute(action).await
+    }
+}
+
+async fn run_case(schedule: Schedule) {
+    let (expected_reads, expected_releases, expected_writes) = schedule.expected();
     let chrome = Chrome::launch(0).unwrap();
-    let mut observer = WsCdp::connect(&chrome.ws_url).await.unwrap();
+    let observer = WsCdp::connect(&chrome.ws_url).await.unwrap();
     let mut adapter = CdpAdapter::attach(WsCdp::connect(&chrome.ws_url).await.unwrap())
         .await
         .unwrap();
     adapter.goto("data:text/html,<form method=post><input type=password aria-label=Password><input type=search aria-label=Search></form><time>10:00</time>").await.unwrap();
-    observer
-        .eval(
-            include_str!("../fixtures/field-writes.js")
-                .replace("__MARKER__", &serde_json::to_string(MARKER).unwrap()),
-        )
+    let fixture = Arc::new(Fixture {
+        schedule,
+        observer: Mutex::new(observer),
+        marker: veil_vault::mint_handle("fixture-canary"),
+        reads: 0.into(),
+        releases: 0.into(),
+        request_fill: true.into(),
+    });
+    fixture
+        .observer
+        .lock()
+        .await
+        .eval(include_str!("../fixtures/field-writes.js").replace(
+            "__MARKER__",
+            &serde_json::to_string(&fixture.marker).unwrap(),
+        ))
         .await
         .unwrap();
     let measured = adapter.measure_sink("Password").await.unwrap();
@@ -77,12 +202,11 @@ async fn run_case(change: &str, should_release: bool) {
         method: measured.form_method,
         field: "Password".into(),
     };
-    let barrier = Arc::new(ReadBarrier::default());
     let mut vault = Vault::new();
     let handle = vault.register_source(
         "PASSWORD",
         subject.clone(),
-        Source(Arc::clone(&barrier)),
+        Source(Arc::clone(&fixture)),
         sink,
         measured.page_digest.clone(),
         Lease {
@@ -103,61 +227,124 @@ async fn run_case(change: &str, should_release: bool) {
         consumed: false,
         sink_verified: measured.sink_verified,
     };
-    let judge = JudgeOnce(Some(Decision::Fill {
-        handle: 0,
-        field: "Password".into(),
-    }));
     let projection =
         Projection::with_tokens("gym", vec![], None, false, Vocabulary::default().into());
-    let mut worker = Worker::new(adapter, judge, vault, projection, subject, Goal::FillForm)
-        .filling("Password", handle.clone());
-    let mutate = async {
-        barrier.started.notified().await;
-        observer.eval(change.into()).await.unwrap();
-        barrier.resume.notify_one();
-    };
-    let (result, ()) = tokio::time::timeout(Duration::from_secs(20), async {
-        tokio::join!(worker.run(2), mutate)
-    })
-    .await
-    .expect("fixture must reach and exit the provider-read barrier");
-    let writes = observer.eval("window.fixtureWrites".into()).await.unwrap();
-    let expected =
-        serde_json::json!({"original": u8::from(should_release), "replacement": 0, "search": 0});
-    assert_eq!(writes, expected, "individual field writes");
-    assert_eq!(barrier.reads.load(Ordering::Relaxed), 1);
-    // This synchronous check cannot read an external provider. It distinguishes an
-    // unspent external grant from one consumed by a successful worker release.
+    let mut worker = Worker::new(
+        ScheduledAdapter {
+            inner: adapter,
+            fixture: Arc::clone(&fixture),
+        },
+        FixtureJudge(Arc::clone(&fixture)),
+        vault,
+        projection,
+        subject,
+        Goal::FillForm,
+    )
+    .filling("Password", handle.clone());
+    tokio::time::timeout(Duration::from_secs(20), async {
+        let result = worker.run(2).await;
+        if expected_writes == 0 {
+            assert!(matches!(result, Err(WorkerError::Adapter(CdpError::FieldChanged))), "{result:?}");
+        } else if fixture.schedule.lose_ack {
+            assert!(matches!(result, Err(WorkerError::Adapter(CdpError::Transport(WsError::Io(ref e)))) if e.kind()==std::io::ErrorKind::TimedOut),"{result:?}");
+            fixture.request_fill.store(true, SeqCst);
+            assert!(matches!(worker.run(1).await,Err(WorkerError::Denied { denied:Denied::AlreadySpent,.. })));
+        } else {
+            assert_eq!(result.unwrap(), Outcome::Done);
+        }
+        // Also inspect a subsequent model request after the attempted action or refusal.
+        assert_eq!(worker.run(1).await.unwrap(), Outcome::Done);
+    }).await.expect("release schedule timed out");
+
+    assert_eq!(
+        (fixture.reads.load(SeqCst), fixture.releases.load(SeqCst)),
+        (expected_reads, expected_releases),
+        "provider reads and releases"
+    );
+    let writes = fixture
+        .observer
+        .lock()
+        .await
+        .eval("window.fixtureWrites".into())
+        .await
+        .unwrap();
+    assert_eq!(
+        writes,
+        serde_json::json!({"original":expected_writes,"replacement":0,"search":0}),
+        "individual field writes"
+    );
     let denied = worker.into_vault().release(&handle, &approved).unwrap_err();
-    if should_release {
-        assert_eq!(result.unwrap(), Outcome::Done);
-        assert_eq!(denied, Denied::AlreadySpent);
-    } else {
-        assert!(matches!(
-            result,
-            Err(WorkerError::Adapter(CdpError::FieldChanged))
-        ));
-        assert_eq!(denied, Denied::ExternalSource);
-    }
+    assert_eq!(
+        denied,
+        if expected_releases == 1 {
+            Denied::AlreadySpent
+        } else {
+            Denied::ExternalSource
+        }
+    );
 }
 
 #[tokio::test]
 async fn unchanged_input_receives_one_write() {
-    run_case("true", true).await;
+    run_case(Schedule::default()).await;
 }
 
 #[tokio::test]
 async fn timestamp_change_preserves_the_approved_input() {
-    run_case("document.querySelector('time').textContent='10:01'", true).await;
+    run_case(Schedule::at(Phase::DuringRead, Change::Timestamp)).await;
 }
 
 #[tokio::test]
 async fn replacing_the_input_preserves_the_unspent_grant() {
-    run_case(
-        "const old = document.querySelector('input'); old.replaceWith(old.cloneNode(true)); true",
-        false,
-    )
+    run_case(Schedule::at(Phase::DuringRead, Change::Replace)).await;
+}
+
+#[tokio::test]
+async fn replacement_before_read_costs_zero_reads() {
+    run_case(Schedule::at(Phase::BeforeRead, Change::Replace)).await;
+}
+
+#[tokio::test]
+async fn replacement_after_release_spends_grant_without_writing() {
+    run_case(Schedule::at(Phase::AfterRelease, Change::Replace)).await;
+}
+
+#[tokio::test]
+async fn lost_acknowledgment_and_retry_produce_one_write() {
+    run_case(Schedule {
+        lose_ack: true,
+        ..Schedule::default()
+    })
     .await;
+}
+
+fn event() -> impl Strategy<Value = (Phase, Change)> {
+    (
+        prop_oneof![
+            Just(Phase::BeforeRead),
+            Just(Phase::DuringRead),
+            Just(Phase::AfterRelease)
+        ],
+        prop_oneof![Just(Change::Timestamp), Just(Change::Replace)],
+    )
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: 16,
+        failure_persistence: Some(Box::new(proptest::test_runner::FileFailurePersistence::Direct(
+            "tests/browser/release-schedules.regressions"
+        ))),
+        ..ProptestConfig::default()
+    })]
+    #[test]
+    fn generated_release_schedules(
+        events in prop::collection::vec(event(), 0..8),
+        lose_ack in any::<bool>(),
+    ) {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        runtime.block_on(run_case(Schedule { events, lose_ack }));
+    }
 }
 
 #[tokio::test]
