@@ -11,6 +11,8 @@ We design the gym around questions like this. Each test names a promise, gives t
 
 For a tool call, we can observe the same handoff on the wire. The [protocol gym](run-the-protocol-gym.md) compares what an MCP client saw with what an HTTP service received, including when the service lost its reply.
 
+The [authentication chaos gym](authentication-gym.md) checks the other side of a grant: whether the receiving service accepts the downstream identity after expiry, rotation, or revocation.
+
 ## Security checks
 
 VEIL runs the following checks in its own GitHub Actions workflows. The tool icons identify the projects we use. The live badges below report the outcomes of VEIL’s runs.

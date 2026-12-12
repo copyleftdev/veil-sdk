@@ -39,6 +39,8 @@ GitHub Actions reports the results of VEIL’s workflows in the badges above. Fo
 
 Releases starting with v0.1.3 include attestations for the Linux archive and provider replay report. [Security checks and verification](https://copyleftdev.github.io/veil-sdk/testing-philosophy/#security-checks)
 
+The [authentication chaos gym](sdk/docs/authentication-gym.md) checks how browser sign-in, SSO, passkeys, and workload tokens behave through expiry, rotation, revocation, and issuer outages. Its gateway cases compare the MCP result with the billing service’s decision.
+
 A protected fill has two observable outcomes. The model can choose the field without seeing the secret, and the approved field receives the exact value. The gym checks both. It also replaces fields during a provider read and drops browser acknowledgments to test when a single-use grant can be retried.
 
 The scripted Tower repeats 21 scenarios across 200 seeds and records known limits separately from regressions. From `sdk/`, run `cargo test --locked -p veil-gym --test climb` to reproduce the sweep. [Read the testing philosophy](https://copyleftdev.github.io/veil-sdk/testing-philosophy/) · [Inspect the harness](sdk/crates/veil-gym/tests/climb.rs)
