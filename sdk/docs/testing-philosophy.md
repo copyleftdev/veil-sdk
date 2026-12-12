@@ -9,6 +9,8 @@ A browser worker times out while filling a password. Should it try again? From t
 
 We design the gym around questions like this. Each test names a promise, gives the system a chance to break it, and checks the outcome where someone could observe the harm. For a protected fill, that means inspecting what the model saw, what the vault released, and what the receiving field actually got.
 
+For a tool call, we can observe the same handoff on the wire. The [protocol gym](run-the-protocol-gym.md) compares what an MCP client saw with what an HTTP service received, including when the service lost its reply.
+
 ## Security checks
 
 VEIL runs the following checks in its own GitHub Actions workflows. The tool icons identify the projects we use. The live badges below report the outcomes of VEIL’s runs.

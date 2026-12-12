@@ -22,6 +22,7 @@ nav:
   - Register a provider: register-a-provider.md
   - Provider reference: provider-reference.md
   - Run the provider gym: run-the-provider-gym.md
+  - Run the protocol gym: run-the-protocol-gym.md
   - Provider replay evidence: replay-evidence.md
   - Write and review a guide: writing-guide.md
   - Ship an SDK release: sdk-releases.md
