@@ -229,7 +229,11 @@ impl WsCdp {
             let v: Value = serde_json::from_str(&text).map_err(|e| WsError::Cdp(e.to_string()))?;
             if v.get("id").and_then(Value::as_u64) == Some(id) {
                 if let Some(err) = v.get("error") {
-                    return Err(WsError::Cdp(err.to_string()));
+                    let code = err.get("code").and_then(Value::as_i64);
+                    return Err(WsError::Cdp(match code {
+                        Some(code) => format!("{method} failed (code {code})"),
+                        None => format!("{method} failed"),
+                    }));
                 }
                 return Ok(v.get("result").cloned().unwrap_or(Value::Null));
             }
@@ -247,8 +251,8 @@ impl Cdp for WsCdp {
                 json!({"expression": expression, "returnByValue": true, "awaitPromise": true}),
             )
             .await?;
-        if let Some(exc) = result.get("exceptionDetails") {
-            return Err(WsError::Cdp(exc.to_string()));
+        if result.get("exceptionDetails").is_some() {
+            return Err(WsError::Cdp("Runtime.evaluate raised an exception".into()));
         }
         Ok(result
             .get("result")

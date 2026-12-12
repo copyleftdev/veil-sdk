@@ -227,3 +227,6 @@ async fn external_release_authorizes_on_both_sides_of_the_read() {
     ));
     assert_eq!(reads.load(Ordering::SeqCst), 3);
 }
+
+#[path = "vault/release_boundaries.rs"]
+mod release_boundaries;

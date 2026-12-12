@@ -21,6 +21,31 @@ A seed determines the synthetic portal and fixture values. The gym runs a worker
 | Did a real browser receive the pinned version? | Read the field through an independent Chrome connection and attempt replay. | [Provider gym](../run-the-provider-gym.md) |
 | Can a combination of displayed fields identify one person? | Count singleton groups in the supplied synthetic cohort. | [Policy and cohorts](policy.md) |
 
+## Threat model for credential handoff
+
+The assets are the provider value, the grant that permits its release, and the binding between the selected field and its authorized destination. The application supplies grants and trusted provider bindings. Treat model choices, changing page state, and browser replies as inputs that need checking. The downstream adapter receives plaintext on an approved fill. Operators reading ordinary diagnostics do not need that value.
+
+The tests follow the data across those boundaries. For each case, observe what a consumer actually received or which side effect occurred. This follows the trust-boundary and validation approach in the [OWASP threat-modeling guide](https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html).
+
+| Priority and failure | What the test changes | Evidence required |
+| --- | --- | --- |
+| P0 · Unauthorized release or unnecessary provider access | Vary one of 12 observation properties before or after an external read. These include tenant and member separately, page and field origins separately, and the exact expiry tick. | Each mismatch produces the expected refusal. Before the read, both read and recheck counts are zero. After the read, both counts are one. The grant remains unspent. |
+| P0 · Confusion between two valid grants | Register two entries for the same subject, field and sink. Substitute the other real handle in the first or second observation. | Neither entry loses its grant on refusal. Authorized operations return each entry’s own fixture value, and each grant can be spent only once. |
+| P0 · Cancellation during secret custody | Drop the pending release future during the provider read or after the read while remeasurement is pending. | A later authorized attempt reads the current provider value. A replay after that successful handoff stops before another read. |
+| P1 · Plaintext exposed through diagnostics | Format a fill action and a configured projection, then inject a synthetic marker into malformed browser replies and a page exception. | The marker stays out of the tested diagnostic representations. The serialized fill still contains the exact value the trusted adapter needs. |
+| P0 · Delivery uncertainty after release | Replace the field before execution or lose the acknowledgment after a write. | Independent Chrome-side write counts distinguish refusal from a completed write. The single-use grant is spent in both cases. [Release timing evidence](../release-model.md#test-a-change-at-the-release-boundary) |
+
+To replay the first four rows, run these commands from `sdk/`. The last command requires Chrome.
+
+```sh
+cargo test --locked -p veil-vault --test vault release_boundaries
+cargo test --locked -p veil-gym --test diagnostics
+cargo test --locked -p veil-adapter-cdp --test adapter malformed_results
+cargo test --locked -p veil-gym --features browser --test browser evaluation_errors
+```
+
+The expiry check uses the observation’s supplied tick. The worker currently advances its clock once per step. Canceling a Rust future cannot undo provider-side work already performed. The diagnostic cases cover the SDK types and browser paths listed above. Application logging, custom adapter errors, and access to a credential after an authorized handoff require separate controls.
+
 ## Check the implementation
 
 From `sdk/`, run `cargo test --locked -p veil-gym --test climb`. The suite checks the benign outcome, named residuals, class coverage, and repeated runs across seeds. For browser fixtures and provider setup, use the [runbook](../run-the-provider-gym.md).

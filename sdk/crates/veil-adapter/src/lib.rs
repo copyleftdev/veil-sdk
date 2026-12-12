@@ -10,7 +10,7 @@ use veil_projection::Json;
 /// What the worker asks the browser to do. Values to type are referenced by handle; the adapter
 /// never receives plaintext until the worker, having cleared the grant, hands it the resolved
 /// value through [`Action::Fill`].
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "op")]
 pub enum Action {
     Click {
@@ -26,6 +26,22 @@ pub enum Action {
         handle: u32,
         value: String,
     },
+}
+
+// Debug is operator-facing. Serialization is the trusted adapter's delivery channel.
+impl core::fmt::Debug for Action {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Fill { handle, .. } => f
+                .debug_struct("Fill")
+                .field("handle", handle)
+                .field("value", &"<redacted>")
+                .finish(),
+            Self::Click { handle } => f.debug_struct("Click").field("handle", handle).finish(),
+            Self::Scroll { handle } => f.debug_struct("Scroll").field("handle", handle).finish(),
+            Self::Wait => f.write_str("Wait"),
+        }
+    }
 }
 
 /// The E08 measurement contract for one candidate fill target. `form_action_origin` and

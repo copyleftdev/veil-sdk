@@ -336,3 +336,36 @@ async fn dynamic_probe_restores_the_page_it_navigated_away_from() {
         "after the probe navigates, the page is restored to where it started"
     );
 }
+
+#[tokio::test]
+async fn malformed_results_keep_operation_context_without_page_data() {
+    const MARK: &str = "synthetic-private-result";
+    let payload = serde_json::json!({"found": MARK, "requests":MARK, "reason":MARK});
+    let cdp = MockCdp {
+        measure: payload.clone(),
+        act: payload.clone(),
+        egress: payload,
+        ..MockCdp::default()
+    };
+    let mut adapter = CdpAdapter::attach(cdp).await.unwrap();
+    let errors = [
+        (
+            "measurement",
+            adapter.measure_sink("Member").await.unwrap_err(),
+        ),
+        (
+            "action result",
+            adapter.execute(&Action::Wait).await.unwrap_err(),
+        ),
+        ("egress report", adapter.egress_report().await.unwrap_err()),
+    ];
+    for (operation, err) in errors {
+        for message in [err.to_string(), format!("{err:?}")] {
+            assert!(message.contains(operation));
+            assert!(
+                !message.contains(MARK),
+                "browser reply appeared in diagnostics"
+            );
+        }
+    }
+}
