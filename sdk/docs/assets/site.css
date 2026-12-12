@@ -172,3 +172,21 @@ footer{margin-top:3rem;border-top:1px solid var(--rule)}footer .shell{min-height
 .source-tools { display:flex; align-items:baseline; flex-wrap:wrap; gap:.4rem 1rem; margin:.65rem 0; font-size:.9rem }
 .source-tools label { min-width:0; max-width:100% }
 .source-tools select { font:inherit; max-width:100%; padding:.3rem; border:1px solid var(--rule); border-radius:.25rem; background:var(--paper); color:var(--ink) }
+
+/* Security tool marks and live GitHub checks */
+.audit-tools ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-block:1px solid var(--rule)}
+.audit-tools li{margin:0;padding:1rem 1rem 1rem 0;color:var(--muted);font-size:.94rem}
+.audit-tools li:nth-child(n+3){border-top:1px solid var(--rule)}
+.audit-tools li a{display:inline-flex;align-items:center;gap:.45rem;min-height:1.6rem;margin-bottom:.2rem;color:var(--violet);font-weight:700;text-decoration:none}
+.audit-tools li a:hover,.audit-tools li a:focus-visible{text-decoration:underline}
+.audit-tools img{height:1.25rem;width:auto}
+.audit-symbol{width:1.25rem;height:1.25rem;background:currentColor;mask:var(--symbol) center/contain no-repeat}
+.audit-symbol.codescan{--symbol:url(security/codescan.svg)}
+.audit-symbol.provenance{--symbol:url(security/verified.svg);color:var(--copper)}
+.audit-status p{display:flex;align-items:center;flex-wrap:wrap;gap:.65rem}
+.audit-status a{display:inline-flex;align-items:center;min-height:2rem}
+.audit-status img{height:20px;width:auto;max-width:100%}
+@media(max-width:36rem){
+  .audit-tools ul{grid-template-columns:1fr}
+  .audit-tools li+li{border-top:1px solid var(--rule)}
+}

@@ -29,6 +29,12 @@ Trace a model decision and the separate path of a case reference in the [archite
 
 ## Testing philosophy
 
+[![Security audits on main](https://github.com/copyleftdev/veil-sdk/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/copyleftdev/veil-sdk/actions/workflows/security.yml?query=branch%3Amain)
+[![SDK and provider tests on main](https://github.com/copyleftdev/veil-sdk/actions/workflows/sdk.yml/badge.svg?branch=main&event=push)](https://github.com/copyleftdev/veil-sdk/actions/workflows/sdk.yml?query=branch%3Amain+event%3Apush)
+[![Public release download verification](https://github.com/copyleftdev/veil-sdk/actions/workflows/verify-release.yml/badge.svg?event=release)](https://github.com/copyleftdev/veil-sdk/actions/workflows/verify-release.yml?query=event%3Arelease)
+
+CodeQL, OSV-Scanner, and zizmor audit the SDK and its build workflows. Releases starting with v0.1.3 include attestations for the Linux archive and provider replay report. [Security checks and verification](https://copyleftdev.github.io/veil-sdk/testing-philosophy/#security-checks)
+
 A protected fill has two observable outcomes. The model can choose the field without seeing the secret, and the approved field receives the exact value. The gym checks both. It also replaces fields during a provider read and drops browser acknowledgments to test when a single-use grant can be retried.
 
 The scripted Tower repeats 21 scenarios across 200 seeds and records known limits separately from regressions. From `sdk/`, run `cargo test --locked -p veil-gym --test climb` to reproduce the sweep. [Read the testing philosophy](https://copyleftdev.github.io/veil-sdk/testing-philosophy/) · [Inspect the harness](sdk/crates/veil-gym/tests/climb.rs)

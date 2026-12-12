@@ -80,3 +80,9 @@ Source disclosures use `pymdownx.snippets` inside fenced code blocks. Give the d
 Set `search_title` and `description` in each guide’s Markdown front matter. Describe the question a reader can answer on that page. The template uses these values for search snippets, link previews, and structured data. The site also publishes a [guide index for assistants](https://copyleftdev.github.io/veil-sdk/llms.txt) and a [sitemap](https://copyleftdev.github.io/veil-sdk/sitemap.xml).
 
 Share a guide’s canonical Pages URL to use its large-image preview. The PNGs are available separately for posts: [overview card](assets/social/overview.png), [architecture card](assets/social/architecture.png), and [repository card](assets/social/repository.png). To configure the preview for links to the GitHub repository itself, upload the 1280 × 640 repository card under **Settings → General → Social preview**.
+
+## Maintain the security badges
+
+Use GitHub’s workflow badge URL and link it to the run history with the same filters. The testing page and repository README share these links. [GitHub workflow badges](https://docs.github.com/en/actions/how-tos/monitor-workflows/add-a-status-badge)
+
+The tool icons are served from `assets/security/`. Code scanning and release verification use GitHub’s Octicons with the included MIT notice. OSV-Scanner supplies the light-background icon. The rainbow badge is the one linked by zizmor’s maintainers. [Primer Octicons](https://github.com/primer/octicons) · [OSV-Scanner artwork](https://github.com/google/osv-scanner/tree/02f96a40691c2d155fdda799af436e111231e365/docs/images) · [zizmor badge](https://github.com/zizmorcore/zizmor#readme)
