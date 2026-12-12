@@ -213,7 +213,7 @@ dependencies = [
 
 [[package]]
 name = "veil-grant"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -221,7 +221,7 @@ dependencies = [
 
 [[package]]
 name = "veil-vault"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "getrandom",
  "js-sys",

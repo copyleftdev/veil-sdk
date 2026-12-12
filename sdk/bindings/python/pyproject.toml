@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "veil"
-version = "0.1.0"
+version = "0.1.1"
 description = "A decision model chooses a browser action without receiving the sensitive values needed to carry it out. ctypes binding over the veil-ffi C ABI."
 requires-python = ">=3.9"
 license = { text = "MIT OR Apache-2.0" }
