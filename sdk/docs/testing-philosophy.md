@@ -9,6 +9,33 @@ A browser worker times out while filling a password. Should it try again? From t
 
 We design the gym around questions like this. Each test names a promise, gives the system a chance to break it, and checks the outcome where someone could observe the harm. For a protected fill, that means inspecting what the model saw, what the vault released, and what the receiving field actually got.
 
+## Security checks
+
+<div class="audit-tools" markdown="1">
+
+- [<span class="audit-symbol codescan" aria-hidden="true"></span>CodeQL](https://codeql.github.com/)<br>
+  Scans VEIL’s Rust, Python, JavaScript, and GitHub Actions code for security flaws.
+- [![](assets/security/osv-scanner.svg) OSV-Scanner](https://google.github.io/osv-scanner/)<br>
+  Checks locked dependencies against published advisories on pull requests, on `main`, and weekly.
+- [![zizmor](assets/security/zizmor.svg)](https://zizmor.sh/)<br>
+  Audits workflow permissions, action references, and the handling of untrusted inputs.
+- [<span class="audit-symbol provenance" aria-hidden="true"></span>Artifact attestations](sdk-releases.md#verify-release-provenance)<br>
+  Verify the SDK archive and replay report against the release tag, commit, and signing workflow.
+
+</div>
+
+### Live workflow results
+
+Open a badge for the run and its logs. The first two track `main`. The third tracks verification of public release downloads on a fresh runner.
+
+<div class="audit-status" markdown="1">
+
+[![Security audits on main](https://github.com/copyleftdev/veil-sdk/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/copyleftdev/veil-sdk/actions/workflows/security.yml?query=branch%3Amain)
+[![SDK and provider tests on main](https://github.com/copyleftdev/veil-sdk/actions/workflows/sdk.yml/badge.svg?branch=main&event=push)](https://github.com/copyleftdev/veil-sdk/actions/workflows/sdk.yml?query=branch%3Amain+event%3Apush)
+[![Public release download verification](https://github.com/copyleftdev/veil-sdk/actions/workflows/verify-release.yml/badge.svg?event=release)](https://github.com/copyleftdev/veil-sdk/actions/workflows/verify-release.yml?query=event%3Arelease)
+
+</div>
+
 ## Observe both sides of a handoff
 
 Start with a working case. Give the worker a synthetic secret, authorize one field, and let the judge choose it from a filtered page. Check that the model’s requests omit the secret **and** that the approved field receives the exact value. A worker that refuses every fill would satisfy the first assertion alone. For projection, we also include ordinary instructions or a public reference that the judge needs to complete its task. [Run a protected fill](quickstart.md#try-one-fill-locally)

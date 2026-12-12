@@ -53,7 +53,7 @@ the value reached the field  : true
 
 If a browser writes a password and then loses the acknowledgment, the worker sees a timeout. Our gym checks the field through a separate browser connection and retries with the same grant. Across both attempts, the provider should be read once and the password written once.
 
-[Read our testing philosophy](testing-philosophy.md)
+[Read our testing philosophy](testing-philosophy.md) · [View security checks](testing-philosophy.md#security-checks)
 
 ## What does your agent need to do?
 
