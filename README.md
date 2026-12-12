@@ -27,6 +27,8 @@ Trace a model decision and the separate path of a case reference in the [archite
   `cargo run -p veil --example 01_classify` (then `02_kanon`, `03_project`, `04_grant`,
   `05_worker`). See [`sdk/crates/veil/examples`](sdk/crates/veil/examples).
 
+For MCP clients, the [Vault-backed gateway](sdk/docs/mcp-gateway.md) exposes a contract-defined lookup over stdio. The client receives an approved status while Vault supplies the private request fields.
+
 ## Testing philosophy
 
 [![Security audits on main](https://github.com/copyleftdev/veil-sdk/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/copyleftdev/veil-sdk/actions/workflows/security.yml?query=branch%3Amain)

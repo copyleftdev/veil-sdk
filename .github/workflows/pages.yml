@@ -5,6 +5,7 @@ on:
     paths:
       - 'mkdocs.yml'
       - 'sdk/docs/**'
+      - 'sdk/gateway/invoice.json'
       - 'sdk/evidence/**'
       - 'sdk/docs-theme/**'
       - 'sdk/docs-requirements.txt'

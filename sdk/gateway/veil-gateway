@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+set -eu
+gateway_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+export PYTHONPATH="$gateway_dir/../bindings/python${PYTHONPATH:+:$PYTHONPATH}"
+exec uv run --no-project --python 3.14 --with-requirements "$gateway_dir/requirements.txt" python "$gateway_dir/veil_gateway.py" "$@"

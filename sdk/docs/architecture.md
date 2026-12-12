@@ -9,7 +9,7 @@ description: "Follow a handle, a grant, and a protected value from request to de
 
 A model can ask to use an account ID without seeing the ID itself. It works with a **handle**, a reference to the protected value. The application supplies a **grant** that binds that handle to a subject, a destination, and a lease. Before releasing the value, trusted code checks the requested operation against the grant.
 
-The browser SDK uses this contract to fill a field. The protocol gym uses the same Rust grant kernel to look up an invoice through an MCP tool and an HTTP service. Follow the six steps below or [compare the two implementations](#how-the-adapters-map-to-a-grant).
+The browser SDK uses this contract to fill a field. The MCP gateway uses the same Rust grant kernel to look up an invoice through a contract-defined HTTP service. Follow the six steps below or [compare the two implementations](#how-the-adapters-map-to-a-grant).
 
 <nav class="provider-strip" aria-label="Vault adapter evidence" markdown="1">
 
@@ -41,7 +41,7 @@ The browser SDK uses this contract to fill a field. The protocol gym uses the sa
 
 ## Describe the operation
 
-What is the caller trying to do, for whom, and where would the value go? The host collects the facts it will need to answer those questions. A browser adapter can measure a form’s effective destination. The invoice tool knows its HTTP method, account field, and billing origin from its implementation. In both cases the application defines the approved subject and destination before the request.
+What is the caller trying to do, for whom, and where would the value go? The host collects the facts it will need to answer those questions. A browser adapter can measure a form’s effective destination. The invoice tool knows its HTTP method, account field, and billing origin from the operator-approved tool contract. In both cases the application defines the approved subject and destination before the request.
 
 [Inspect browser measurement](architecture/browser.md) · [Follow the invoice lookup](run-the-protocol-gym.md#follow-one-invoice-lookup)
 
@@ -53,9 +53,9 @@ What is the caller trying to do, for whom, and where would the value go? The hos
 
 ## Expose the handle
 
-The caller needs enough context to choose an operation. In the browser SDK, projection replaces known protected values with handles and filters text according to the application’s policy. In the protocol gym, the MCP tool accepts one argument, an invoice handle. The account ID and bearer token stay in the tool process until it makes the authorized request.
+The caller needs enough context to choose an operation. In the browser SDK, projection replaces known protected values with handles and filters text according to the application’s policy. In the protocol gym, the MCP tool accepts one argument, an invoice handle. Vault holds the account ID and bearer token until the gateway authorizes a read.
 
-[Trace browser projection](architecture/projection.md) · [Inspect the MCP tool signature](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/scripts/protocol_gym/tool_server.py)
+[Trace browser projection](architecture/projection.md) · [Inspect the MCP tool signature](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/gateway/veil_gateway.py)
 
 <div class="check-link" markdown="1">
 
@@ -71,7 +71,7 @@ The caller needs enough context to choose an operation. In the browser SDK, proj
 
 ## Request an action
 
-The browser judge names a field and selects an element by index. The worker resolves the field name to a vault handle. In the MCP example the client calls `invoice_status` with `invoice-ref`. In either case, choosing an action starts an authorization check. Possessing the handle alone gives the caller no access to the value.
+The browser judge names a field and selects an element by index. The worker resolves the field name to a vault handle. In the MCP example the client calls `invoice_status` with an issued handle. In either case, choosing an action starts an authorization check. Possessing the handle alone gives the caller no access to the value.
 
 [Inspect browser decisions](architecture/worker.md#interpret-the-decision) · [Inspect the MCP exchange](run-the-protocol-gym.md)
 
@@ -85,7 +85,7 @@ The browser judge names a field and selects an element by index. The worker reso
 
 The host submits the grant and the current facts to the Rust kernel. The kernel compares the handle, session subject, destination, method, and context, then checks the lease deadline and spent state. It returns either a refusal or permission to release to the specified destination. The host supplies those facts and owns the mutable lease state.
 
-The browser binds the context to a page digest. The invoice tool uses the HTTP path in that same slot, so changing the path fails even when the origin and method match.
+The browser binds the context to a page digest. The gateway uses a digest of the entire tool contract in that slot, so changing the path, secret reference, or allowed response invalidates a grant.
 
 [Inspect the exact checks and refusal order](architecture/grant.md)
 
@@ -97,7 +97,7 @@ The browser binds the context to a page digest. The invoice tool uses the HTTP p
 
 ## Obtain the value
 
-The source determines what can change before release. When the browser vault must wait for an external provider, the worker measures the destination again after the read. If the destination has changed, the vault withholds the value and the lease remains available. A locally held value needs no provider round trip. The invoice tool keeps its synthetic account and token locally and consumes its single-use lease under a lock before sending the HTTP request.
+The source determines what can change before release. When the browser vault must wait for an external provider, the worker measures the destination again after the read. If the destination has changed, the vault withholds the value and the lease remains available. A locally held value needs no provider round trip. The gateway reads a scoped Vault record, rechecks the grant and expiry, and commits single-use consumption to SQLite before sending the HTTP request.
 
 [Follow an external read through the vault](architecture/vault.md#when-a-grant-is-spent)
 
@@ -132,14 +132,14 @@ The browser adapter writes the value to the approved field. The invoice tool sen
 
 ## How the adapters map to a grant
 
-| Contract | Browser SDK | MCP and HTTP protocol gym |
+| Contract | Browser SDK | MCP gateway |
 | --- | --- | --- |
 | Caller’s request | Select a field for a protected fill. The worker resolves its handle. | Call `invoice_status` with an invoice handle over MCP stdio. |
-| Approved destination | The field, its origin, the effective submit method and action origin, and the page digest. | The billing origin, POST method, account field, and invoice-status path. |
-| Who enforces single use? | The vault records consumption when it releases the value to the worker. | The tool process serializes the grant check and consumption before dispatch. |
+| Approved destination | The field, its origin, the effective submit method and action origin, and the page digest. | The billing origin, POST method, account field, and digest of the complete tool contract. |
+| Who enforces single use? | The vault records consumption when it releases the value to the worker. | The gateway commits consumption in a shared local SQLite ledger before dispatch. |
 | Evidence of delivery | A separate browser connection inspects the field. | The billing fixture records exact receipt. The driver checks both MCP streams and tool stderr for the canaries. |
 
-The browser adapter ships with the SDK. The MCP tool is a test fixture that demonstrates how another host can use the kernel. Its lease state lasts for one tool process. [Browser adapter internals](architecture/browser.md) · [Protocol gym source and runbook](run-the-protocol-gym.md)
+The browser adapter ships with the SDK. The source-distributed [MCP gateway](mcp-gateway.md) serves an operator-defined tool. Its ledger preserves spent grants across process restarts. [Browser adapter internals](architecture/browser.md) · [Protocol gym source and runbook](run-the-protocol-gym.md)
 
 ## Vault adapter evidence
 
