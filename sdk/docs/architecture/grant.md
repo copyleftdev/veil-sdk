@@ -1,11 +1,13 @@
 ---
-search_title: "Browser grant authorization checks | VEIL architecture"
-description: "Inspect the ordered checks for subject, field, origin, method, form action, page digest, and lease that authorize or refuse a protected fill."
+search_title: "Grant authorization checks | VEIL architecture"
+description: "Inspect the grant kernel’s ordered checks and see how a browser worker and an MCP tool supply the destination, context, and lease state."
 ---
 
 # Grant decisions
 
 `Grant::authorize` is a synchronous comparison between an approved grant and one live observation. The function returns the first refusal in the order below. It performs no I/O and holds no mutable consumption state.
+
+The Rust types use browser terms for destination and context. The [protocol gym](../run-the-protocol-gym.md#follow-one-invoice-lookup) maps the HTTP origin, method, account field, and path into those slots. In both integrations the host supplies the observation and enforces the decision.
 
 | Order | Required condition | First refusal on failure |
 | --- | --- | --- |
@@ -22,7 +24,7 @@ description: "Inspect the ordered checks for subject, field, origin, method, for
 
 ## Who spends the lease
 
-On success the kernel returns `Resolved { sink, consume }`. The consume flag equals the lease’s single-use flag. The vault owns the mutable spent bit and checks it before calling the kernel, so a worker replay can surface as `Denied::AlreadySpent`. If several conditions fail, the first reported refusal describes this evaluation. [Vault state transitions](vault.md#when-a-grant-is-spent)
+On success the kernel returns `Resolved { sink, consume }`. The consume flag equals the lease’s single-use flag. The vault owns the mutable spent bit and checks it before calling the kernel, so a worker replay can surface as `Denied::AlreadySpent`. The MCP fixture stores the consumed flag in its tool process and holds a lock across the check and update. If several conditions fail, the first reported refusal describes this evaluation. [Vault state transitions](vault.md#when-a-grant-is-spent)
 
 ## Check the implementation
 
