@@ -13,7 +13,7 @@ import requests
 from onelogin.saml2.auth import OneLogin_Saml2_Auth
 
 
-def realm(app, password, otp_seed, credentials):
+def realm(app, users, credentials):
     oauth = {"clientId": "veil-client", "protocol": "openid-connect", "publicClient": False,
              "secret": credentials["veil-client"], "standardFlowEnabled": True, "serviceAccountsEnabled": True,
              "redirectUris": [app + "/callback"], "attributes": {"pkce.code.challenge.method": "S256"}}
@@ -39,14 +39,17 @@ def realm(app, password, otp_seed, credentials):
                                       "protocolMapper": "oidc-audience-mapper",
                                       "config": {"included.client.audience": "veil-billing",
                                                  "access.token.claim": "true", "introspection.token.claim": "true"}}]
-    user = {"username": "demo-reader", "enabled": True, "emailVerified": True, "firstName": "Demo",
-            "lastName": "Reader", "email": "reader@example.invalid", "credentials": [
+    return {"realm": "veil-gym", "enabled": True, "sslRequired": "none", "revokeRefreshToken": True,
+            "refreshTokenMaxReuse": 0, "clients": [oauth, saml, short, billing, device], "users": users}
+
+
+def fixture_user(username, password, otp_seed):
+    return {"username": username, "enabled": True, "emailVerified": True, "firstName": "Demo",
+            "lastName": "Reader", "email": username + "@example.invalid", "credentials": [
                 {"type": "password", "value": password, "temporary": False},
                 {"type": "otp", "secretData": json.dumps({"value": otp_seed}),
                  "credentialData": json.dumps({"subType": "totp", "digits": 6, "period": 30,
                                                "algorithm": "HmacSHA1", "counter": 0})}]}
-    return {"realm": "veil-gym", "enabled": True, "sslRequired": "none", "revokeRefreshToken": True,
-            "refreshTokenMaxReuse": 0, "clients": [oauth, saml, short, billing, device], "users": [user]}
 
 
 class Issuer:
@@ -61,7 +64,7 @@ class Issuer:
                 if response.ok:
                     self.discovery = response.json()
                     break
-            except requests.ConnectionError:
+            except (requests.ConnectionError, requests.Timeout):
                 pass
             time.sleep(0.5)
         else:
@@ -95,7 +98,7 @@ class Issuer:
         reply.raise_for_status()
         return reply.json()["access_token"]
 
-    def login(self, page, callback, password, otp_seed):
+    def login(self, page, callback, password, otp_seed, username="demo-reader"):
         state, nonce, verifier = (secrets.token_urlsafe(48) for _ in range(3))
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
         params = {"client_id": "veil-client", "response_type": "code", "scope": "openid",
@@ -105,7 +108,7 @@ class Issuer:
             params["prompt"] = "none"
         page.goto(self.discovery["authorization_endpoint"] + "?" + urlencode(params))
         if password is not None:
-            page.locator("#username").fill("demo-reader")
+            page.locator("#username").fill(username)
             page.locator("#password").fill(password)
             page.locator("#kc-login").click()
             otp = pyotp.TOTP(base64.b32encode(otp_seed.encode()).decode())
@@ -115,7 +118,7 @@ class Issuer:
             expired = next(code for step in range(6, 36) if (code := otp.at(now - 30 * step)) not in valid)
             page.locator('input[name="otp"]').fill(expired)
             page.locator("#kc-login").click()
-            page.locator('input[name="otp"]').wait_for()
+            page.get_by_text("Invalid authenticator code.", exact=True).wait_for()
             assert urlsplit(page.url).path != "/callback"
             page.locator('input[name="otp"]').fill(otp.now())
             page.locator("#kc-login").click()

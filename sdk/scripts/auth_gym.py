@@ -27,7 +27,7 @@ from requests import RequestException
 from testcontainers.core.container import DockerContainer
 
 from auth_gym.certificates import check as check_mtls
-from auth_gym.identity import Issuer, realm
+from auth_gym.identity import Issuer, fixture_user, realm
 from auth_gym.passkey import check as check_passkey
 
 
@@ -41,6 +41,8 @@ class Resource(BaseHTTPRequestHandler):
         pass
 
     def reply(self, code, body=b"ok"):
+        if self.path == "/billing":
+            self.server.receipts.append(code)
         self.send_response(code)
         self.send_header("Content-Type", "text/html" if body == b"ok" else "application/json")
         self.end_headers()
@@ -71,10 +73,8 @@ class Resource(BaseHTTPRequestHandler):
             try:
                 allowed = self.server.issuer.active(bearer) and json.loads(data) == {"account": self.server.account}
             except RequestException:
-                self.server.receipts.append("issuer_unavailable")
                 self.reply(503, b'{}')
                 return
-            self.server.receipts.append(allowed)
             self.reply(200 if allowed else 401, b'{"status":"paid"}' if allowed else b"{}")
         else:
             self.reply(404)
@@ -180,6 +180,9 @@ def main():
             service = stack.enter_context(resource())
             app = f"http://localhost:{service.server_port}"
             password, seed = secrets.token_hex(24), secrets.token_hex(24)
+            rotation_password, rotation_seed = secrets.token_hex(24), secrets.token_hex(24)
+            users = [fixture_user("demo-reader", password, seed),
+                     fixture_user("rotation-reader", rotation_password, rotation_seed)]
             credentials = {name: secrets.token_hex(24) for name in ("veil-client", "short-lived", "veil-billing", "veil-device")}
             config, tool = write_fixture_contract(directory, service.server_port)
             stage = "keycloak-discovery"
@@ -193,7 +196,7 @@ def main():
                                        'exec /opt/keycloak/bin/kc.sh start-dev --db=dev-mem --import-realm']))
             subprocess.run(["docker", "exec", "-i", keycloak.get_wrapped_container().id, "/bin/bash", "-c",
                             f"umask 077 && cd {import_dir} && cat > realm.tmp && mv realm.tmp realm.json"],
-                           input=json.dumps(realm(app, password, seed, credentials)), text=True,
+                           input=json.dumps(realm(app, users, credentials)), text=True,
                            capture_output=True, check=True, timeout=10)
             issuer = Issuer(f"http://127.0.0.1:{keycloak.get_exposed_port(8080)}/realms/veil-gym", credentials)
             stack.callback(issuer.http.close)
@@ -228,7 +231,7 @@ def main():
                                    urlsplit(route.request.url).netloc in allowed_origins else route.abort())
                 issued, subject = issuer.login(page, app + "/callback", password, seed)
                 report.append({"case": stage, "oidc_signature_issuer_audience_nonce": "verified",
-                               "other_audience": "refused", "expired_otp": "challenge remained"})
+                               "other_audience": "refused", "expired_otp": "error displayed"})
                 stage = "browser-session-continuity"
                 _, same_subject = issuer.login(page, app + "/callback", None, None)
                 assert same_subject == subject
@@ -250,6 +253,18 @@ def main():
                 page.context.clear_cookies()
                 issuer.require_login(page, app + "/callback")
                 report.append({"case": stage, "prompt_none": "login_required"})
+                stage = "refresh-rotation"
+                rotation, rotation_subject = issuer.login(page, app + "/callback", rotation_password, rotation_seed,
+                                                        username="rotation-reader")
+                assert rotation_subject != subject
+                original = {"grant_type": "refresh_token", "refresh_token": rotation["refresh_token"]}
+                rotated = issuer.post("token_endpoint", original)
+                rotated.raise_for_status()
+                replacement = rotated.json()
+                assert replacement["refresh_token"] != rotation["refresh_token"] and issuer.active(replacement["access_token"])
+                spent = issuer.post("token_endpoint", original)
+                assert spent.status_code == 400 and spent.json()["error"] == "invalid_grant"
+                report.append({"case": stage, "new_refresh_token": True, "spent_token": spent.json()["error"]})
                 browser.close()
 
             stage = "workload-token-expiry"
@@ -260,36 +275,29 @@ def main():
                 time.sleep(0.3)
             assert issuer.introspect(machine)["active"] is False
             report.append({"case": stage, "introspection": ["active", "inactive"]})
-            stage = "refresh-rotation"
-            renewed = issuer.post("token_endpoint", {"grant_type": "refresh_token",
-                                                     "refresh_token": issued["refresh_token"]})
-            renewed.raise_for_status()
-            tokens = renewed.json()
-            assert tokens["refresh_token"] != issued["refresh_token"] and issuer.active(tokens["access_token"])
-            report.append({"case": stage, "new_refresh_token": True})
             stage = "gateway-authorized-bearer"
-            vault_token = start_vault(stack, directory, service.account, tokens["access_token"])
-            canaries = (service.account, tokens["access_token"], vault_token, seed, password, *credentials.values())
+            vault_token = start_vault(stack, directory, service.account, issued["access_token"])
+            canaries = (service.account, issued["access_token"], vault_token, seed, password, rotation_password, rotation_seed, *credentials.values())
             value = asyncio.run(gateway_call(directory, config, tool, vault_token, lib, stage, canaries))
-            assert value == "paid" and service.receipts == [True]
+            assert value == "paid" and service.receipts == [200]
             report.append({"case": stage, "gateway": value, "resource_accepted": True})
             stage = "gateway-during-issuer-outage"
             container = keycloak.get_wrapped_container()
             container.pause()
             try:
                 value = asyncio.run(gateway_call(directory, config, tool, vault_token, lib, stage, canaries))
-                assert value == "unavailable" and service.receipts == [True, "issuer_unavailable"]
+                assert value == "unavailable" and service.receipts == [200, 503]
             finally:
                 container.unpause()
-            assert issuer.active(tokens["access_token"])
-            report.append({"case": stage, "gateway": value, "resource_status": 503, "issuer_recovered": True})
+            assert issuer.active(issued["access_token"])
+            report.append({"case": stage, "gateway": value, "resource_status": service.receipts[-1], "issuer_recovered": True})
             stage = "gateway-after-session-revocation"
-            revoke = issuer.post("revocation_endpoint", {"token": tokens["refresh_token"],
+            revoke = issuer.post("revocation_endpoint", {"token": issued["refresh_token"],
                                                          "token_type_hint": "refresh_token"})
             revoke.raise_for_status()
-            assert issuer.introspect(tokens["access_token"])["active"] is False
+            assert issuer.introspect(issued["access_token"])["active"] is False
             value = asyncio.run(gateway_call(directory, config, tool, vault_token, lib, stage, canaries))
-            assert value == "unavailable" and service.receipts == [True, "issuer_unavailable", False]
+            assert value == "unavailable" and service.receipts == [200, 503, 401]
             report.append({"case": stage, "gateway": value, "resource_accepted": False})
     except Exception as exc:
         # Browser exceptions can include URLs with authorization codes. Report stage and type only.
