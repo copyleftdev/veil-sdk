@@ -22,7 +22,7 @@ The SDK workspace contains the worker, policy, vault, adapters, and language bin
 
 Use a grant to bind a provider reference to a subject, browser destination, and lease.
 Start with the [SDK documentation](docs/index.md), [register a Google secret](docs/register-a-provider.md),
-[compare all four providers](docs/provider-reference.md), or [run the provider gym](docs/run-the-provider-gym.md).
+[compare the supported providers](docs/provider-reference.md), or [run the provider gym](docs/run-the-provider-gym.md).
 
 ## Judge requests and goals
 

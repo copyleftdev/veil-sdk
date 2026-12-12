@@ -1,6 +1,6 @@
 ---
 search_title: "Test browser and vault provider contracts | VEIL SDK"
-description: "Run disposable OpenBao, AWS, Google Cloud, and Cloudflare fixtures. Check version pinning, single-use replay, and what reaches the model."
+description: "Run disposable HashiCorp Vault, OpenBao, AWS, Google Cloud, and Cloudflare fixtures. Check version pinning, single-use replay, and what reaches the model."
 ---
 
 # Run the provider gym
@@ -26,7 +26,7 @@ From the repository root, run the following command. Set `VEIL_CHROME` to the ex
 VEIL_CHROME=/usr/bin/google-chrome ./sdk/scripts/provider_gym.sh
 ```
 
-The runner starts disposable services, seeds two versions, and supplies isolated clients to the Rust tests. OpenBao reads use a scoped token. AWS and Google clients call local emulators. The Cloudflare suite runs the compiled vault inside Miniflare/workerd. The fixture supplies the identities and endpoints for all four providers. The fixture is defined in `sdk/scripts/provider_gym.py`.
+The runner starts disposable services, seeds two versions, and supplies isolated clients to the Rust tests. HashiCorp Vault 2.2.2 and OpenBao run in separate containers with scoped read tokens. AWS and Google clients call local emulators. The Cloudflare suite runs the compiled vault inside Miniflare/workerd. The fixture supplies the identities and endpoints for all five providers. The fixture is defined in `sdk/scripts/provider_gym.py`.
 
 ## Generate a replay report
 
@@ -36,10 +36,11 @@ A native row requires a passing result from its named Rust test and the enclosin
 
 ## Read the result
 
-Look for a Cargo summary with **five passed** and a final pytest summary with **two passed**. The Cargo run accounts for the first pytest test. The second pytest test exercises Cloudflare.
+Look for a Cargo summary with **seven passed** and a final pytest summary with **two passed**. The Cargo run accounts for the first pytest test. The second pytest test exercises Cloudflare.
 
 | Provider | What a passing run establishes |
 | --- | --- |
+| HashiCorp Vault KV v2 | Latest reads return revision 2. A pinned fill delivers revision 1 exactly, and replay makes no second source read. A missing field, a non-string field, and a token denied access to a seeded record all leave the browser field empty. |
 | OpenBao and AWS | After version 2 exists, a grant pinned to version 1 fills the password field with version 1. The judge’s requests omit the fixture password, and the worker refuses a second fill. Latest and missing-value reads also have explicit assertions. |
 | Google Cloud | The same pinned-version fill and replay checks pass. The adapter reads the latest version, handles a missing version, preserves UTF-8 and a trailing newline, and rejects a binary payload. |
 | Cloudflare | The compiled vault reads a deployment binding and observes a Secrets Store update. Deleted and missing bindings fail. An unverified sink and an attempted replay are refused. The Worker returns a status and an empty body. |

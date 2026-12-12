@@ -14,7 +14,7 @@ Open a pull request to run **SDK CI and release**. The workflow also runs on pus
 | Check | What must pass |
 | --- | --- |
 | SDK and release bundle | Rust 1.90 formatting, Clippy, locked workspace tests, and published cryptographic vectors. A separate Rust application consumes the checkout as a Git dependency. CI extracts the Linux bundle, compiles its C example, and runs the Python binding tests from outside the extracted directory. |
-| Browser and provider contracts | Chrome exercises the browser adapter and the [field replacement and retry schedules](release-model.md#test-a-change-at-the-release-boundary). The provider gym runs the OpenBao, AWS, Google Cloud, and Cloudflare contracts against disposable services and the local Workers runtime. |
+| Browser and provider contracts | Chrome exercises the browser adapter and the [field replacement and retry schedules](release-model.md#test-a-change-at-the-release-boundary). The provider gym runs the HashiCorp Vault, OpenBao, AWS, Google Cloud, and Cloudflare contracts against disposable services and the local Workers runtime. |
 | MCP and HTTP protocol contracts | The [protocol gym](run-the-protocol-gym.md) checks exact billing delivery, transcript confidentiality, and single-use grants under deterministic faults. |
 | Documentation build | MkDocs builds the site in strict mode and resolves the source excerpts from the same checkout. |
 
