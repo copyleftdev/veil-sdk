@@ -40,8 +40,18 @@ def check(directory):
     server_tls.load_verify_locations(directory / "ca.pem")
     server_tls.verify_mode = ssl.CERT_REQUIRED
     client_tls = ssl.create_default_context(cafile=directory / "ca.pem")
-    with ThreadingHTTPServer(("127.0.0.1", 0), Protected) as server:
-        server.socket = server_tls.wrap_socket(server.socket, server_side=True)
+    class CertificateServer(ThreadingHTTPServer):
+        def get_request(self):
+            sock, address = super().get_request()
+            try:
+                return server_tls.wrap_socket(sock, server_side=True), address
+            except ssl.SSLError as exc:
+                self.rejections.append(exc.reason)
+                sock.close()
+                raise
+
+    with CertificateServer(("127.0.0.1", 0), Protected) as server:
+        server.rejections = []
         server.accepted = []
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -52,13 +62,17 @@ def check(directory):
                     return conn.getresponse().status
             try:
                 request()
-            except ssl.SSLError:
+            # A rejected handshake can surface on the client as an alert or a closed socket.
+            except (ssl.SSLError, ConnectionResetError, BrokenPipeError):
                 pass
             else:
                 raise AssertionError("missing client certificate accepted")
             assert server.accepted == []
             client_tls.load_cert_chain(directory / "client.pem", directory / "client.key")
             assert request() == 204 and len(server.accepted) == 1
+            # The accept loop has now processed both connections. Only a missing
+            # peer certificate can satisfy the negative case.
+            assert server.rejections == ["PEER_DID_NOT_RETURN_A_CERTIFICATE"]
         finally:
             server.shutdown()
             thread.join()
