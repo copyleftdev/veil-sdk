@@ -14,8 +14,21 @@ env:
   RUSTUP_TOOLCHAIN: 1.90.0
 
 jobs:
+  proverif:
+    name: ProVerif models
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the pinned verifier and check both models
+        run: bash sdk/scripts/ci-proverif.sh
+
   sdk:
-    name: SDK and release bundle
+    name: Build and exercise SDK bundle
     outputs:
       commit: ${{ steps.source.outputs.commit }}
     runs-on: ubuntu-24.04
@@ -159,10 +172,24 @@ jobs:
       - run: uv run --isolated --python 3.13 --with-requirements sdk/docs-requirements.txt mkdocs build --strict
       - run: python3 sdk/scripts/check_discovery.py
 
+  gate:
+    # This name is a required status check on main. A skipped dependency must
+    # produce a failing status, including when a prerequisite job is cancelled.
+    name: SDK and release bundle
+    if: always()
+    needs: [sdk, gym, protocol, auth, review, docs, proverif]
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Require every SDK gate to pass
+        env:
+          JOB_RESULTS: ${{ toJSON(needs.*.result) }}
+        run: jq -e 'length == 7 and all(.[]; . == "success")' <<< "$JOB_RESULTS"
+
   attest:
     name: Attest tagged SDK and replay evidence
     if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
-    needs: [sdk, gym, protocol, auth, review, docs]
+    needs: [sdk, gate]
     runs-on: ubuntu-24.04
     permissions:
       contents: read

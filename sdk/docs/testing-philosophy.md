@@ -97,11 +97,13 @@ Can two calls with the same handle both reach billing? In the model, any number 
 
 The model represents the SQLite commit with a private channel that accepts one dispatch per grant. It assumes a trusted launcher, gateway, secret store and billing service, a private transport to billing, and an allowlisted public status. It abstracts the contract digest as an identifier and omits clocks, token validation, crash recovery, and HTTP details. The protocol gym exercises the SQLite and transport implementation. The authentication gym observes what billing accepts during revocation and issuer outages. [Protocol gym](run-the-protocol-gym.md) · [Authentication gym](authentication-gym.md#read-a-verified-run)
 
-With ProVerif 2.05 on your path, run the following from the repository root. The first three verdicts must be true. The last reads `not event(completed) is false` because the verifier found a successful lookup. Missing, unexpected, and inconclusive results fail the check. The **ProVerif gateway grant model** job runs in **Security audits** on pull requests, pushes to main, scheduled runs, and manual runs. CI builds the upstream source using the SHA-256 published in opam. [ProVerif project](https://bblanche.gitlabpages.inria.fr/proverif/) · [Version and source checksum](https://opam.ocaml.org/packages/proverif/proverif.2.05/)
+With ProVerif 2.05 on your path, run the following from the repository root. In the gateway model the first three verdicts must be true. Its fourth reads `not event(completed) is false` because the verifier found a successful lookup. Missing, unexpected, and inconclusive results fail the check. The **ProVerif models** job runs in **SDK CI and release** on pull requests, pushes to main, protected release tags and manual runs. Security audits repeat the checks on their weekly schedule. CI builds the upstream source using the SHA-256 published in opam. [ProVerif project](https://bblanche.gitlabpages.inria.fr/proverif/) · [Version and source checksum](https://opam.ocaml.org/packages/proverif/proverif.2.05/)
 
 ```sh
 python3 sdk/scripts/check_proverif.py
 ```
+
+The second model checks observational equivalence. For a fixed public document shape and fill outcome, substituting one unapproved cell value for another must leave the public outputs indistinguishable. The observer can select the public or withheld path and either diagnostic event. The model represents logs and images as symbols. The package tests and Chromium harness exercise the file parsers and the actual diagnostic bytes. [Private outputs model](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/models/private-outputs.pv)
 
 ### Live workflow results
 

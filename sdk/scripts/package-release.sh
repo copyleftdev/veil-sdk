@@ -40,7 +40,7 @@ mkdir -p "$stage/$name/include" "$stage/$name/veil" "$stage/$name/examples" "$st
 cp bindings/README.md ../LICENSE-MIT ../LICENSE-APACHE "$stage/$name/"
 cp bindings/c/classify.c "$stage/$name/examples/"
 cp crates/veil-ffi/include/veil.h "$stage/$name/include/"
-cp bindings/python/veil/__init__.py "target/$target/release/libveil_ffi.so" "$stage/$name/veil/"
+cp bindings/python/veil/{__init__,documents}.py "target/$target/release/libveil_ffi.so" "$stage/$name/veil/"
 tar -C "$stage" -czf "$stage/$name.tar.gz" "$name"
 
 # Exercise the extracted header, shared library and wrapper in isolation.
@@ -53,9 +53,9 @@ import json, sys
 assert json.load(sys.stdin) == {"matched": True, "sensitivity": "identifier", "in_qi_set": False}
 '
 mkdir tests
-cp "$sdk/bindings/python/tests/test_veil.py" tests/
+cp "$sdk/bindings/python/tests/"test_*.py tests/
 env -u VEIL_FFI_LIB PYTHONPATH="$bundle" \
-  uv run --isolated --python 3.9 --with pytest==8.4.2 python -m pytest -q tests
+  uv run --isolated --python 3.9 --with pytest==8.4.2 --with defusedxml==0.7.1 python -m pytest -q tests
 
 cd "$stage"
 sha256sum "$name.tar.gz" > SHA256SUMS

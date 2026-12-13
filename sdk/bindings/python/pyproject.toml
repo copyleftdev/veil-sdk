@@ -15,3 +15,6 @@ packages = ["veil"]
 # The native library (libveil_ffi.so) must be built with `cargo build -p veil-ffi --release` and
 # either vendored into the `veil/` package directory or pointed to by VEIL_FFI_LIB. A full binary
 # wheel (bundling the .so per platform) is a later packaging step; this package is pure Python.
+
+[project.optional-dependencies]
+documents = ["defusedxml>=0.7.1,<1"]

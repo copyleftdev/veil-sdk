@@ -27,6 +27,6 @@ pub use veil_policy::{self as policy, Classes, Cohort, Policy, Sensitivity, Trea
 pub use veil_projection::{self as projection, HandleForm, Json, Projection, Vocabulary};
 pub use veil_vault::{self as vault, Denied, Secret, Vault};
 pub use veil_worker::{
-    self as worker, Decision, FillCheckStage, FillRefusal, Goal, Judge, Outcome, Worker,
-    WorkerError, digest_of,
+    self as worker, Decision, FillCheckStage, FillDiagnostic, FillRefusal, Goal, Judge, Outcome,
+    Worker, WorkerError, digest_of,
 };

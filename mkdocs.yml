@@ -16,6 +16,7 @@ nav:
   - Architecture: architecture.md
   - Quickstart: quickstart.md
   - Testing philosophy: testing-philosophy.md
+  - Export private outputs: private-outputs.md
   - Define sensitive data: sensitivity-policy.md
   - Healthcare case study: medical-phi.md
   - How a release works: release-model.md

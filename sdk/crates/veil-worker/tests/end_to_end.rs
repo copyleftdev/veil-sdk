@@ -8,7 +8,7 @@ use veil_adapter::{Action, Adapter, SinkMeasurement};
 use veil_grant::{Digest, Lease, Method, Sink, Subject};
 use veil_projection::{Json, Projection, Vocabulary};
 use veil_vault::Vault;
-use veil_worker::{Decision, Judge, Outcome, Worker};
+use veil_worker::{Decision, FillDiagnostic, Judge, Outcome, Worker};
 
 const PORTAL: &str = "https://portal.example";
 
@@ -167,7 +167,12 @@ fn worker(
 async fn the_value_reaches_the_field_only_through_a_cleared_grant() {
     let log = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let mut w = worker(PORTAL, true, &log);
-    let outcome = w.run(10).await.expect("the authorized run completes");
+    let mut events = Vec::new();
+    let outcome = w
+        .run_with_diagnostics(10, |event| events.push(event))
+        .await
+        .expect("the authorized run completes");
+    assert_eq!(events, [FillDiagnostic::Acknowledged]);
     assert_eq!(outcome, Outcome::Done);
     let actions = log.lock().unwrap();
     let fill = actions.iter().find_map(|a| {

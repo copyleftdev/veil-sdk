@@ -15,7 +15,8 @@ use veil_grant::{Lease, Refusal, Sink, Subject};
 use veil_projection::{Json, Projection, Vocabulary};
 use veil_vault::{Denied, ProviderError, Secret, SecretSource, Vault};
 use veil_worker::{
-    Decision, FillCheckStage, FillRefusal, Goal, Judge, Outcome, Worker, WorkerError,
+    Decision, FillCheckStage, FillDiagnostic, FillRefusal, Goal, Judge, Outcome, Worker,
+    WorkerError,
 };
 
 const CHANGE_FORM: &str = "(() => { const e = document.createElement('input'); e.type = 'hidden'; document.forms[0].append(e); return true; })()";
@@ -210,8 +211,18 @@ async fn run_pairs() {
                 requests: Vec::new(),
             };
             let mut events = Vec::new();
+            let mut artifacts = Vec::new();
             let result = worker
-                .run_with_refusal_observer(2, |stage, reason| events.push((stage, reason)))
+                .run_with_diagnostics(2, |event| {
+                    if let FillDiagnostic::Refused { stage, reason } = event {
+                        events.push((stage, reason));
+                    }
+                    artifacts.push((
+                        event.json_line(),
+                        event.snapshot_svg(),
+                        event.snapshot_png(),
+                    ));
+                })
                 .await;
             if let Some(stage) = expected_stage {
                 assert!(matches!(
@@ -263,7 +274,27 @@ async fn run_pairs() {
                         Value::Null
                     }
             );
-            let transcript = (requests, events);
+            assert_eq!(artifacts.len(), 1);
+            let (line, image, png) = &artifacts[0];
+            assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+            assert_eq!(
+                *png == FillDiagnostic::Acknowledged.snapshot_png(),
+                authorized
+            );
+            let record: Value = serde_json::from_str(line).unwrap();
+            let expected_event = if authorized {
+                "fill_acknowledged"
+            } else {
+                "fill_refused"
+            };
+            assert_eq!(record, json!({"schema": 1, "event": expected_event}));
+            assert!(image.contains(if authorized {
+                "Field write acknowledged"
+            } else {
+                "Fill refused"
+            }));
+            assert!(!image.contains(&secret));
+            let transcript = (requests, events, artifacts);
             if let Some(first) = &baseline {
                 assert!(first == &transcript, "paired public transcripts differed");
                 report.push(json!({"schedule": name, "trials": 2, "judge_requests_per_trial": transcript.0.len(),

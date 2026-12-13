@@ -12,7 +12,8 @@ permissions: {}
 
 jobs:
   proverif:
-    name: ProVerif gateway grant model
+    name: Periodic ProVerif checks
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -21,19 +22,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build ProVerif 2.05 from checksum-verified source
-        working-directory: ${{ runner.temp }}
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install --yes --no-install-recommends ocaml
-          curl --fail --location --silent --show-error --retry 3 --max-time 90 \
-            https://bblanche.gitlabpages.inria.fr/proverif/proverif2.05.tar.gz -o proverif.tar.gz
-          echo '4871f53c32ab4a04669a060c4886ba5d9080496963fb980a9a62d2c429ceabc4  proverif.tar.gz' | sha256sum --check
-          tar xzf proverif.tar.gz
-          cd proverif2.05
-          ./build -nointeract
-      - name: Verify secrecy, grant correspondence, and successful lookup reachability
-        run: PATH="$RUNNER_TEMP/proverif2.05:$PATH" python3 sdk/scripts/check_proverif.py
+      - name: Build the pinned verifier and check both models
+        run: bash sdk/scripts/ci-proverif.sh
 
   codeql:
     name: CodeQL (${{ matrix.language }})

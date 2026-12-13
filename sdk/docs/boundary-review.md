@@ -29,7 +29,7 @@ Each schedule runs twice through the real browser worker, using different synthe
 | Form changes before the first check | 0 | 0 | The field stays empty. The refusal callback reports `BeforeRead` and `StalePage`. |
 | Form changes during the provider read | 1 | 0 | The field stays empty. The callback reports `AfterRead` and `StalePage`. |
 
-All six trials require two judge requests. The successful pair guards against a system that hides every secret by refusing every fill. The comparison covers the worker’s judge interface and bounded refusal callback for these fixtures. Application logging, screenshots, and timing side channels need their own observers. [Browser trial source](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/crates/veil-gym/tests/review_privacy.rs)
+All six trials require two judge requests. The successful pair guards against a system that hides every secret by refusing every fill. The comparison also checks that JSON log records and PNG/SVG diagnostic snapshots match across the pair and distinguish acknowledgment from refusal. [Export these artifacts](private-outputs.md) Application logging, screenshots, and timing side channels need their own observers. [Browser trial source](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/crates/veil-gym/tests/review_privacy.rs)
 
 ## What survives process interruption?
 

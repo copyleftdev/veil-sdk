@@ -21,3 +21,7 @@ LD_LIBRARY_PATH="$bundle/veil" ./classify
 Both calls report that the label matched the `identifier` rule. The C caller passes the policy and label as UTF-8 strings, prints the JSON result, and releases it with `veil_string_free`.
 
 If your loader reports `failed to map segment from shared object`, check whether the extraction directory is on a `noexec` mount. Move the bundle to a filesystem that permits executable mappings and retry.
+
+For local TXT and CSV files the bundle also includes `python -m veil.documents`.
+Office inputs (DOCX and XLSX) require the optional `defusedxml` package.
+[Configure the public-value list and inspect a projected file](https://copyleftdev.github.io/veil-sdk/private-outputs/).
