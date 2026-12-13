@@ -27,7 +27,7 @@ h1,h2,h3,p,figure,pre{margin:0}
 h1,h2{font:400 clamp(2.6rem,5vw,4.75rem)/1.03 var(--display);letter-spacing:-.025em;text-wrap:balance}
 h2{font-size:clamp(2.05rem,3.7vw,3.5rem)}
 h3{line-height:1.2}
-.hero,.proof{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(1.75rem,4vw,5rem)}
+.hero{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(1.75rem,4vw,5rem)}
 .hero{padding:clamp(3.4rem,7vw,7rem) 0 clamp(3.4rem,6vw,6rem)}
 .intro h1{font-size:clamp(3.55rem,5.9vw,6rem);max-width:12em}
 .intro p{margin:1.5rem 0 0;max-width:34em;font-size:clamp(1rem,1.4vw,1.18rem);color:var(--muted)}
@@ -38,9 +38,14 @@ h3{line-height:1.2}
 .plate img{display:block;width:100%;height:auto}.plate figcaption{padding:.7rem 1.2rem;color:#5c4d63;border-top:1px solid #d3c6d8;font-size:.82rem}
 .proof{border-block:1px solid var(--rule);padding:clamp(2.5rem,5vw,4.75rem) 0}
 .proof p,.landing main>p{max-width:70ch;margin-top:1rem}
-.terminal{color:#f9f2fa;background:#35273e;padding:clamp(1.2rem,2.5vw,2.4rem);border-radius:.4rem}
-.terminal p{margin:0 0 1.3rem;color:#e3cfe9;font-size:.88rem}
-.terminal pre{color:#fff4e9;margin:0;padding:0;background:none;border:0;font-size:clamp(.71rem,1.1vw,1.02rem)}
+.proof-example{margin-top:1.6rem;border-top:1px solid var(--rule);padding-top:1.25rem}
+.proof-example dl{display:grid;grid-template-columns:1fr 1fr;gap:1px;margin: .8rem 0 0;border:1px solid var(--rule);border-radius:.45rem;overflow:hidden;background:var(--rule)}
+.proof-example dl>div{padding:1rem clamp(1rem,2.5vw,2rem);background:var(--tint)}
+.proof-example dl>div+div{background:#35273e;color:#fff4e9}
+.proof-example dt{font-size:.875rem;font-weight:700}
+.proof-example dd{margin:.35rem 0 0;max-width:54ch}
+.proof-example dd code{background:var(--paper)}
+@media(max-width:42rem){.proof-example dl{grid-template-columns:1fr}}
 .landing main>h2{margin-top:3rem}.landing main>p{margin-block:1.4rem}
 .reader{display:grid;grid-template-columns:minmax(11rem,15rem) minmax(0,49rem);gap:clamp(2rem,6vw,6rem);padding-block:clamp(2.6rem,6vw,5rem)}
 .reader main{grid-area:article}.reader{grid-template-areas:"navigation article"}.contents{grid-area:navigation;position:sticky;top:1.5rem;align-self:start;padding-right:1rem}
@@ -62,7 +67,7 @@ th,td{text-align:left;padding:.75rem .85rem;border-bottom:1px solid var(--rule);
 .route p+p{margin-top:.5rem}.route a{display:inline-block;border:1px solid var(--rule);border-radius:4px;padding:.25rem .5rem;margin:.15rem 0;background:var(--paper);font-size:.87rem}
 footer{margin-top:3rem;border-top:1px solid var(--rule)}footer .shell{min-height:6rem;gap:1.5rem;flex-wrap:wrap;padding-block:1.3rem;font-size:.9rem}footer .foot-name{margin-right:auto}
 @media(max-width:52rem){
-  .hero,.proof{grid-template-columns:1fr}.hero{gap:2rem}.plate{max-width:38rem;width:100%;justify-self:center}
+  .hero{grid-template-columns:1fr}.hero{gap:2rem}.plate{max-width:38rem;width:100%;justify-self:center}
   .reader{grid-template-columns:minmax(0,1fr);grid-template-areas:"article" "navigation"}.contents{position:static;order:2;border-top:1px solid var(--rule);padding-top:1.5rem}.contents nav{columns:2}.contents a{break-inside:avoid}
 }
 @media(max-width:36rem){

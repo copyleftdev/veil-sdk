@@ -11,9 +11,9 @@ description: "Let an agent use a vault secret through a handle and a scoped gran
 </div>
 <div markdown="1">
 
-An agent can use a private value through a handle. A grant binds that handle to a subject, operation, and destination. The Rust grant checks serve both HTTP tool calls and browser fills.
+An agent can use a secret through VEIL without seeing its value. The model works with a handle. A grant tells trusted code who may use the value, for which operation, and where to deliver it.
 
-[Explore the architecture](architecture.md) · [Try a local run](quickstart.md)
+[See what the model sees](#what-does-the-model-see) · [Explore the architecture](architecture.md) · [Try a local run](quickstart.md)
 
 </div>
 </section>
@@ -73,27 +73,41 @@ The invoice and shipment tools use the gateway transaction above with different 
 </figure>
 </section>
 
-<section class="proof" markdown="1">
-<div markdown="1">
+<section class="proof" aria-labelledby="what-does-the-model-see" markdown="1">
 
-## What crossed the boundary?
+<span id="what-crossed-the-boundary"></span>
 
-An invoice agent calls `invoice_status` with a handle. The gateway reads the private account ID and bearer from Vault and sends them to billing. Only the allowed status comes back to the agent. The protocol gym inspects the MCP transcript and counts requests at billing.
+## What does the model see?
 
-[Inspect the invoice run](run-the-protocol-gym.md#follow-one-invoice-lookup)
+On VEIL’s protected path, the raw secret stays out of the model request and tool result. Here’s what observers on each side record in two successful runs.
+
+<div class="proof-example" markdown="1">
+
+### Browser fill
+
+<dl>
+<div><dt>Model view</dt><dd>The model selects a field and a handle. On the next turn, the field value reads <code>[filled]</code>.</dd></div>
+<div><dt>Approved field</dt><dd>The field receives the exact synthetic secret. An independent Chromium connection verifies its value and counts one write.</dd></div>
+</dl>
+
+The harness repeats the fill with a secret of a different length. The field contents change. The complete requests sent to the model match byte for byte. [Inspect the paired runs](boundary-review.md#what-changes-when-the-secret-changes)
 
 </div>
-<div class="terminal" markdown="1">
+<div class="proof-example" markdown="1">
 
-**Approved invoice lookup** · protocol gym
+### MCP invoice lookup
 
-```text
-Caller result       paid
-Vault reads         1
-Billing requests    1
-```
+<dl>
+<div><dt>Model view</dt><dd>The tool call carries an invoice handle. Its result is the allowed status <code>paid</code>.</dd></div>
+<div><dt>Billing service</dt><dd>Billing receives the private account ID in the request body and the bearer credential in the authorization header.</dd></div>
+</dl>
+
+The gym checks the MCP transcript for the synthetic secrets and verifies the receipt at billing. The approved run records one Vault read and one billing request. [Inspect the invoice run](run-the-protocol-gym.md#follow-one-invoice-lookup)
 
 </div>
+
+**Where this guarantee ends.** The approved destination receives the value. If your application separately sends screenshots or logs to a model, those inputs have their own path and need their own checks. [Read what the harness covers](boundary-review.md#what-changes-when-the-secret-changes)
+
 </section>
 
 ## What happens after a session is revoked?
