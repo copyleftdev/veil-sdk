@@ -1,6 +1,6 @@
 ---
 search_title: "VEIL SDK | Keep vault secrets out of LLM prompts"
-description: "Let an agent use a vault secret through a handle and a scoped grant. Follow an MCP invoice lookup, shipment lookup, or browser fill from request to delivery."
+description: "Let an agent use a vault secret through a handle and a scoped grant. Explore browser fills, MCP lookups, fill diagnostics, and local document views."
 ---
 
 <section class="trace-intro" markdown="1">
@@ -13,7 +13,9 @@ description: "Let an agent use a vault secret through a handle and a scoped gran
 
 An agent can use a secret through VEIL without seeing its value. The model works with a handle. A grant tells trusted code who may use the value, for which operation, and where to deliver it.
 
-[See what the model sees](#what-does-the-model-see) · [Explore the architecture](architecture.md) · [Try a local run](quickstart.md)
+The SDK can also produce a fill log or status image and export approved text from local documents.
+
+[Explore SDK capabilities](capabilities.md) · [See what the model sees](#what-does-the-model-see) · [Try a local run](quickstart.md)
 
 </div>
 </section>

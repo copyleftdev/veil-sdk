@@ -7,9 +7,17 @@
   {% if page %}
   {% set title = page.meta.search_title or (page.title ~ ' | VEIL SDK') %}
   {% set description = page.meta.description or config.site_description %}
-  {% set architecture = page.url.startswith('architecture/') %}
-  {% set image = config.site_url ~ 'assets/social/' ~ ('architecture.png' if architecture else 'overview.png') %}
-  {% set image_alt = 'VEIL architecture. The decision path and the secret path through the SDK.' if architecture else 'VEIL SDK. Keep vault secrets out of LLM prompts.' %}
+  {% if page.url.startswith('architecture/') %}
+    {% set card = 'architecture.png' %}
+    {% set image_alt = 'VEIL architecture. The decision path and the secret path through the SDK.' %}
+  {% elif page.url in ['capabilities/', 'private-outputs/'] %}
+    {% set card = 'capabilities.png' %}
+    {% set image_alt = 'VEIL SDK. A document view shows paid and [withheld]. A fill diagnostic reports fill_acknowledged.' %}
+  {% else %}
+    {% set card = 'overview.png' %}
+    {% set image_alt = 'VEIL SDK. Keep secrets out of the prompt. Three layers show a handle, a grant check, and a private value at its approved destination.' %}
+  {% endif %}
+  {% set image = config.site_url ~ 'assets/social/' ~ card %}
   <title>{{ title | e }}</title>
   <meta name="description" content="{{ description | e }}">
   <meta name="robots" content="max-image-preview:large">
@@ -65,7 +73,7 @@
 <header class="mast"><div class="shell mast-inner">
   <a class="wordmark" href="{{ '.' | url }}" aria-label="VEIL home"><img src="{{ 'assets/mark.svg' | url }}" alt="">VEIL</a>
   <nav aria-label="Primary">
-    {% for item in nav.pages[:4] %}<a href="{{ item.url | url }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}
+    {% for item in nav.pages[:5] %}<a href="{{ item.url | url }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}
     <a class="git" href="{{ config.repo_url }}">GitHub <span aria-hidden="true">↗</span></a>
   </nav>
 </div></header>

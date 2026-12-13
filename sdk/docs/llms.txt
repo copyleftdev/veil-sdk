@@ -1,10 +1,12 @@
 # VEIL SDK
 
-> VEIL is a Rust SDK for browser agents. A model chooses a field from a filtered view of the page. The worker verifies the destination and releases a registered private value into the authorized field.
+VEIL lets an agent use a private value through a handle and a scoped grant. Its Rust browser worker and MCP gateway check the approved destination. The SDK also produces content-free fill diagnostics and exports allowlisted views of local files.
 
 Use Rust for browser orchestration, vaults, and provider adapters. The C ABI and Python wrapper expose the privacy core for projection, classification, grants, and cohort checks. The application defines its sensitive fields and formats. An unrecognized private value can still appear in admitted text.
 
 ## Start here
+
+- [SDK capabilities](https://copyleftdev.github.io/veil-sdk/capabilities/) describes the supported operations, runtimes, and outputs.
 
 - [Overview](https://copyleftdev.github.io/veil-sdk/): What the worker and model each receive.
 - [Quickstart](https://copyleftdev.github.io/veil-sdk/quickstart/): Run a synthetic case lookup and check both sides of the handoff.
@@ -12,6 +14,8 @@ Use Rust for browser orchestration, vaults, and provider adapters. The C ABI and
 - See how VEIL chooses fixtures and observers in the [testing philosophy](https://copyleftdev.github.io/veil-sdk/testing-philosophy/).
 
 ## Integration guides
+
+- [Fill diagnostics and document views](https://copyleftdev.github.io/veil-sdk/private-outputs/) covers fixed JSON logs, PNG/SVG status images, and exact-value exports for local DOCX, TXT, CSV, and XLSX files.
 
 - [Sensitivity policy](https://copyleftdev.github.io/veil-sdk/sensitivity-policy/): Define and verify field rules and recognizable formats.
 - [Secret providers](https://copyleftdev.github.io/veil-sdk/provider-reference/): Compare supported stores, versions, and runtimes.

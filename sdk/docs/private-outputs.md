@@ -7,6 +7,8 @@ description: "Create content-free fill logs and status images from the Rust work
 
 A support engineer investigating a fill usually needs the outcome. An analyst reading a spreadsheet might need approved status values. VEIL gives these audiences different outputs.
 
+These APIs are available from a source checkout on `main`. The v0.1.3 download predates both features. [Get a compatible checkout](https://github.com/copyleftdev/veil-sdk/tree/23772a3d717d3efe88d1edaa11356fbba35673b3)
+
 ## Record a browser fill outcome
 
 Use the Rust worker’s `run_with_diagnostics` callback wherever you run the browser loop. The callback receives a `FillDiagnostic` after the adapter acknowledges a fill or a measurement or grant check refuses it. Here the host keeps the artifacts in memory and can route them to its own sinks.
