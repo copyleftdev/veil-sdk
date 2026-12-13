@@ -26,6 +26,8 @@ The driver starts a new gateway process for the retry. It reads billing receipts
 
 A fresh handle can authorize delivery even after the issuer revokes the session. If your MCP client receives `unavailable`, that result alone cannot distinguish a revoked bearer from an issuer outage. The authentication gym observes billing’s HTTP response in both cases. [Compare gateway results and billing receipts](authentication-gym.md#read-a-verified-run)
 
+The [ProVerif grant model](testing-philosophy.md#verify-the-gateway-grant-model) checks how concurrent calls share one grant and which responses can reach the caller. Its single-use assumption corresponds to the gateway committing the spent flag before dispatch.
+
 ## Configure an operation
 
 Copy the invoice contract and set the URL and Vault reference for your application. Each gateway process serves one operator-approved contract. The example implements a read-only lookup through a POST request.

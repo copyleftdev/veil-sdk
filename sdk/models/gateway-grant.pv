@@ -1,0 +1,51 @@
+(* VEIL MCP gateway grant. The public caller sees handles and statuses.
+   Each fresh 'commit' is the private rendezvous for one ledger row. *)
+free caller: channel.
+free billing: channel [private].
+free account, bearer: bitstring [private].
+free paid, unavailable: bitstring.
+
+event issued(bitstring, bitstring, bitstring).
+event dispatched(bitstring, bitstring, bitstring).
+event completed().
+
+query attacker(account).
+query attacker(bearer).
+query h:bitstring, s:bitstring, c:bitstring;
+      inj-event(dispatched(h,s,c)) ==> inj-event(issued(h,s,c)).
+(* Positive control: a complete paid lookup must be reachable. *)
+query event(completed()).
+
+let grant() =
+    (* Arbitrary public names for the approved subject and contract.
+       The handle is fresh; the trusted launcher supplies the current context.
+       Allowing arbitrary invocation contexts exercises the equality checks. *)
+    in(caller, (subject:bitstring, contract:bitstring));
+    new h:bitstring;
+    new commit:channel;
+    event issued(h,subject,contract);
+    out(caller,h);
+    (
+      (!in(caller,(=h,currentSubject:bitstring,currentContract:bitstring));
+        if currentSubject = subject && currentContract = contract then
+          out(commit,(currentSubject,currentContract)))
+      |
+      (in(commit,(s:bitstring,c:bitstring));
+       event dispatched(h,s,c);
+       new reply:channel;
+       out(billing,(account,bearer,reply));
+       in(reply,status:bitstring);
+       if status = paid then (event completed(); out(caller,paid))
+       else out(caller,unavailable))
+    ).
+
+(* The trusted fixture may return its status or accidentally echo a private
+   field. The gateway releases only the configured public status. *)
+let service() =
+    in(billing,(a:bitstring,b:bitstring,reply:channel));
+    in(caller,responseKind:bitstring);
+    if responseKind = paid then out(reply,paid)
+    else if responseKind = unavailable then out(reply,a)
+    else out(reply,b).
+
+process (!grant()) | (!service())

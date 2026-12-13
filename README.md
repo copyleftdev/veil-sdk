@@ -37,6 +37,8 @@ For MCP clients, the [Vault-backed gateway](sdk/docs/mcp-gateway.md) exposes a c
 
 GitHub Actions reports the results of VEIL’s workflows in the badges above. For security audits, we run GitHub’s CodeQL action, Google’s OSV-Scanner workflow, and the zizmor project’s action. For provider tests, our gym runs the Cloudflare adapter locally with Cloudflare’s Miniflare and checks that the adapter reads the new value after a secret rotates. Select a badge to inspect the runs and logs.
 
+ProVerif checks whether the modeled gateway can dispatch twice on one grant or reveal a private account or bearer to its caller. The protocol gym tests the corresponding implementation. [Model assumptions, verdicts, and local command](https://copyleftdev.github.io/veil-sdk/testing-philosophy/#verify-the-gateway-grant-model)
+
 Releases starting with v0.1.3 include attestations for the Linux archive and provider replay report. [Security checks and verification](https://copyleftdev.github.io/veil-sdk/testing-philosophy/#security-checks)
 
 The authentication chaos gym exercises browser sign-in, SSO, virtual passkeys, and workload tokens. All 15 cases passed at `5797ce0`. With a revoked session, billing refused a fresh gateway request with HTTP 401. During an issuer outage, billing returned HTTP 503. The MCP caller saw `unavailable` in both cases. [Read the results and reproduce the run](https://copyleftdev.github.io/veil-sdk/authentication-gym/#read-a-verified-run)
