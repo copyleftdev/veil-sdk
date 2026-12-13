@@ -53,7 +53,7 @@ def provision_vault(stack, network, account, bearer):
     return token.stdout.strip()
 
 
-def main():
+def run_container_cases(driver):
     with ExitStack() as stack:
         context = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="veil-protocol-")))
         # Stage only build inputs. Cargo targets and local credentials stay outside the context.
@@ -80,12 +80,12 @@ def main():
                                      .with_env("TEST_BEARER", bearer).with_command(["sleep", "infinity"]))
         # An overall deadline also bounds teardown when a protocol peer stalls.
         result = subprocess.run(["docker", "exec", runner.get_wrapped_container().id,
-                                 "python", "scenarios.py"], capture_output=True, timeout=200)
+                                 "python", driver], capture_output=True, timeout=200)
         if result.returncode:
             raise SystemExit(result.stderr.decode().strip() or "Protocol gym failed")
         report = json.loads(result.stdout)
-    print(json.dumps(report, indent=2))
+    return report
 
 
 if __name__ == "__main__":
-    main()
+    print(json.dumps(run_container_cases("scenarios.py"), indent=2))

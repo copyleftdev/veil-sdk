@@ -16,6 +16,7 @@ Open a pull request to run **SDK CI and release**. The workflow also runs on pus
 | SDK and release bundle | Rust 1.90 formatting, Clippy, locked workspace tests, and published cryptographic vectors. A separate Rust application consumes the checkout as a Git dependency. CI extracts the Linux bundle, compiles its C example, and runs the Python binding tests from outside the extracted directory. |
 | Browser and provider contracts | Chrome exercises the browser adapter and the [field replacement and retry schedules](release-model.md#test-a-change-at-the-release-boundary). The provider gym runs the HashiCorp Vault, OpenBao, AWS, Google Cloud, and Cloudflare contracts against disposable services and the local Workers runtime. |
 | MCP and HTTP protocol contracts | The [protocol gym](run-the-protocol-gym.md) checks exact billing delivery, transcript confidentiality, and single-use grants under deterministic faults. |
+| Boundary review harness | The [review harness](boundary-review.md) compares paired judge requests and checks the committed ledger against billing receipts after gateway interruption and restart. Its CI artifact is **boundary-review**. |
 | Authentication lifecycle contracts | Open the **auth-replay** artifact for the tested commit. It records sign-in, token rotation and expiry, and gateway responses during issuer outage and session revocation. [Read an example run](authentication-gym.md#read-a-verified-run) |
 | Documentation build | MkDocs builds the site in strict mode and resolves the source excerpts from the same checkout. |
 
@@ -37,7 +38,7 @@ The tag argument checks the intended version. Omit it to package the version dec
 
 1. Set the same stable `MAJOR.MINOR.PATCH` version in `sdk/Cargo.toml` under `workspace.package` and in `sdk/bindings/python/pyproject.toml` under `project`.
 2. Refresh the lockfiles for the SDK and the standalone Cloudflare fixture using the commands below. Review the lockfile changes with the version bump and keep the C header and Python binding in sync with the ABI.
-3. Merge the reviewed changes after the SDK, browser/provider gym, protocol gym, authentication gym, and documentation checks pass. The checks can be required in the repository’s `main` branch rules. A repository administrator can restrict creation, movement, and deletion of `v*` tags to release maintainers.
+3. Merge the reviewed changes after the SDK, browser/provider gym, protocol gym, authentication gym, boundary review harness, and documentation checks pass. The checks can be required in the repository’s `main` branch rules. A repository administrator can restrict creation, movement, and deletion of `v*` tags to release maintainers.
 
 From the repository root, Cargo can refresh the local package versions while retaining the existing dependency selections.
 

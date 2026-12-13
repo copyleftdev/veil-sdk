@@ -15,6 +15,8 @@ A caller can receive `unavailable` for two different reasons. In the authenticat
 
 The Chromium gym also follows a password into the next model turn. An independent browser connection confirms the approved field holds the synthetic password and toggles it to plain text. The judge checks that the same control arrives as a textbox with `[filled]` and that the complete request omits the password. The [refusal diagnostics](release-model.md#diagnose-a-refused-fill) cover the other outcome, when a form change stops the fill.
 
+To test whether a different private value changes what the judge sees, the review harness compares complete requests across paired runs. It also checks what survives when a gateway process stops between committing a grant and sending an invoice lookup. [Run the boundary review harness](boundary-review.md)
+
 ## Security checks
 
 VEIL runs the following checks in its own GitHub Actions workflows. The tool icons identify the projects we use. The live badges below report the outcomes of VEIL’s runs.
