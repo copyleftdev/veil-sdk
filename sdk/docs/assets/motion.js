@@ -275,6 +275,10 @@ async function animateGatewayTrace(trace) {
       const lift = 13 * Math.max(0, 1 - Math.abs(camera - i));
       unit.querySelector(".tx-lift").setAttribute("transform", "translate(0 " + -lift + ")");
     });
+    selectStep(index);
+  }
+
+  function selectStep(index) {
     if (index === active) return;
     active = index;
     diagram.classList.toggle("writer-held", index === 1 || index === 2);
@@ -295,26 +299,26 @@ async function animateGatewayTrace(trace) {
   }
 
   function layout() {
-    // Reserve room for the longest caption so changing steps never moves the camera.
-    steps.forEach(step => { step.hidden = false; });
-    const list = trace.querySelector(".trace-steps");
+    // Measure each complete state, including wrapped register values and captions.
+    stage.style.minHeight = "";
     trace.classList.add("is-pinned");
     controls.hidden = registers.hidden = false;
-    list.style.minHeight = "";
-    const height = Math.max(...steps.map(step => step.offsetHeight));
-    list.style.minHeight = height + "px";
-    steps.forEach((step, i) => { step.hidden = i !== 0; });
-    const fits = stage.offsetHeight <= innerHeight - 8;
+    active = -1;
+    const height = Math.max(...steps.map((_, index) => {
+      selectStep(index);
+      return stage.offsetHeight;
+    }));
+    const fits = height <= innerHeight - 8;
     trace.classList.toggle("is-pinned", fits);
     controls.hidden = registers.hidden = !fits;
     markers.style.display = fits ? "inline" : "none";
     active = -1;
     if (fits) {
-      trace.style.setProperty("--trace-height", stage.offsetHeight + "px");
+      stage.style.minHeight = height + "px";
+      trace.style.setProperty("--trace-height", height + "px");
       render();
     } else {
       steps.forEach(step => { step.hidden = false; });
-      list.style.minHeight = "";
       diagram.setAttribute("viewBox", "0 0 1300 244");
       wire.style.strokeDasharray = "";
       bit.textContent = "1";
