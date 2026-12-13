@@ -19,6 +19,20 @@ Consider a sign-in page with a password field. Your application approves the sub
 
 **The retry boundary is release.** A provider failure or a failed second check leaves a single-use grant available for another authorized attempt. If the adapter fails after release, the grant is already spent. To confirm sign-in, check the site’s response after the fill.
 
+## Diagnose a refused fill
+
+From the Rust source checkout, use `Worker::run_with_refusal_observer` to distinguish the first check from the recheck after an external read. The callback receives two enums. It exposes no origin, field label, tenant, handle, digest, credential, or adapter error message. The host chooses whether to count or log the event.
+
+```rust
+let outcome = worker.run_with_refusal_observer(10, |stage, reason| {
+    eprintln!("fill refused {stage:?} {reason:?}");
+}).await?;
+```
+
+For example, adding a hidden input changes the measured page digest. The browser gym observes `BeforeRead` with `Grant(Refused(StalePage))` when the form changes before the provider read and `AfterRead` with the same reason when it changes during the read. The provider sees zero reads in the first case and one in the second. In both cases the field stays empty and the grant remains available. If the adapter cannot measure the chosen field, the callback reports `MeasurementFailed` at the corresponding stage.
+
+The ordinary worker error is still available to the host and can contain the field label or adapter details. Use the callback arguments for shared telemetry. Provider failures and errors executing an already authorized fill follow the ordinary error path.
+
 ## Test a change at the release boundary
 
 The Chrome gym changes a synthetic form at specific points in the worker's call sequence.

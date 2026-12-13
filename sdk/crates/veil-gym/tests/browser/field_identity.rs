@@ -13,10 +13,12 @@ use veil_adapter_cdp::{
     Cdp, CdpAdapter, CdpError,
     ws::{Chrome, WsCdp, WsError},
 };
-use veil_grant::{Lease, Observation, Sink, Subject};
+use veil_grant::{Lease, Observation, Refusal, Sink, Subject};
 use veil_projection::{Json, Projection, Vocabulary};
 use veil_vault::{Denied, ProviderError, Secret, SecretSource, Vault};
-use veil_worker::{Decision, Goal, Judge, Outcome, Worker, WorkerError};
+use veil_worker::{
+    Decision, FillCheckStage, FillRefusal, Goal, Judge, Outcome, Worker, WorkerError,
+};
 
 const MARKER: &str = "fixture-only-value";
 
@@ -31,6 +33,7 @@ enum Phase {
 enum Change {
     Timestamp,
     Replace,
+    AddHiddenInput,
 }
 
 #[derive(Default, Debug)]
@@ -55,7 +58,10 @@ impl Schedule {
             (Phase::DuringRead, (1, 0, 0)),
             (Phase::AfterRelease, (1, 1, 0)),
         ] {
-            if self.events.contains(&(phase, Change::Replace)) {
+            if self.events.contains(&(phase, Change::Replace))
+                || (phase != Phase::AfterRelease
+                    && self.events.contains(&(phase, Change::AddHiddenInput)))
+            {
                 return effects;
             }
         }
@@ -77,6 +83,9 @@ impl Fixture {
         for (_, change) in self.schedule.events.iter().filter(|(p, _)| *p == phase) {
             let js = match change {
                 Change::Timestamp => "document.querySelector('time').textContent += '.'",
+                Change::AddHiddenInput => {
+                    "(() => { const field = document.createElement('input'); field.type = 'hidden'; document.forms[0].append(field); return true; })()"
+                }
                 Change::Replace => {
                     "(() => { const old = document.querySelector('input'); old.replaceWith(old.cloneNode(true)); return true; })()"
                 }
@@ -242,8 +251,32 @@ async fn run_case(schedule: Schedule) {
     )
     .filling("Password", handle.clone());
     tokio::time::timeout(Duration::from_secs(20), async {
-        let result = worker.run(2).await;
-        if expected_writes == 0 {
+        let mut refusals = Vec::new();
+        let result = worker
+            .run_with_refusal_observer(2, |stage, reason| refusals.push((stage, reason)))
+            .await;
+        let (phase, stage) = if expected_reads == 0 {
+            (Phase::BeforeRead, FillCheckStage::BeforeRead)
+        } else {
+            (Phase::DuringRead, FillCheckStage::AfterRead)
+        };
+        let replaced = fixture.schedule.events.contains(&(phase, Change::Replace));
+        let digest_changed = expected_releases == 0 && !replaced;
+        if expected_releases == 0 {
+            let reason = if digest_changed {
+                FillRefusal::Grant(Denied::Refused(Refusal::StalePage))
+            } else {
+                FillRefusal::MeasurementFailed
+            };
+            assert_eq!(refusals, [(stage, reason)]);
+        } else {
+            assert!(refusals.is_empty());
+        }
+        if digest_changed {
+            assert!(matches!(result, Err(WorkerError::Denied {
+                denied: Denied::Refused(Refusal::StalePage), ..
+            })));
+        } else if expected_writes == 0 {
             assert!(matches!(result, Err(WorkerError::Adapter(CdpError::FieldChanged))), "{result:?}");
         } else if fixture.schedule.lose_ack {
             assert!(matches!(result, Err(WorkerError::Adapter(CdpError::Transport(WsError::Io(ref e)))) if e.kind()==std::io::ErrorKind::TimedOut),"{result:?}");
@@ -285,6 +318,13 @@ async fn run_case(schedule: Schedule) {
 }
 
 #[tokio::test]
+async fn a_changed_form_reports_the_refusal_stage_without_identifiers() {
+    for phase in [Phase::BeforeRead, Phase::DuringRead] {
+        run_case(Schedule::at(phase, Change::AddHiddenInput)).await;
+    }
+}
+
+#[tokio::test]
 async fn unchanged_input_receives_one_write() {
     run_case(Schedule::default()).await;
 }
@@ -319,14 +359,20 @@ async fn lost_acknowledgment_and_retry_produce_one_write() {
 }
 
 fn event() -> impl Strategy<Value = (Phase, Change)> {
-    (
-        prop_oneof![
-            Just(Phase::BeforeRead),
-            Just(Phase::DuringRead),
-            Just(Phase::AfterRelease)
-        ],
-        prop_oneof![Just(Change::Timestamp), Just(Change::Replace)],
-    )
+    prop_oneof![
+        (
+            prop_oneof![
+                Just(Phase::BeforeRead),
+                Just(Phase::DuringRead),
+                Just(Phase::AfterRelease)
+            ],
+            prop_oneof![Just(Change::Timestamp), Just(Change::Replace)],
+        ),
+        (
+            prop_oneof![Just(Phase::BeforeRead), Just(Phase::DuringRead)],
+            Just(Change::AddHiddenInput)
+        ),
+    ]
 }
 
 proptest! {

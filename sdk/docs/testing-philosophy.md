@@ -13,6 +13,8 @@ For a tool call, we can observe the same handoff on the wire. The [protocol gym]
 
 A caller can receive `unavailable` for two different reasons. In the authentication gym we check the status emitted by billing itself. HTTP 503 shows that billing could not reach the issuer. HTTP 401 after revocation shows that billing checked and refused the credential. A test that watched only the caller would miss that difference. [Compare the observed responses](authentication-gym.md#read-a-verified-run)
 
+The Chromium gym also follows a password into the next model turn. An independent browser connection confirms the approved field holds the synthetic password and toggles it to plain text. The judge checks that the same control arrives as a textbox with `[filled]` and that the complete request omits the password. The [refusal diagnostics](release-model.md#diagnose-a-refused-fill) cover the other outcome, when a form change stops the fill.
+
 ## Security checks
 
 VEIL runs the following checks in its own GitHub Actions workflows. The tool icons identify the projects we use. The live badges below report the outcomes of VEIL’s runs.

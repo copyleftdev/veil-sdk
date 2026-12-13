@@ -118,6 +118,26 @@ fn policy_value_identifier_handles_a_held_value_and_withholds_an_unheld_one() {
 }
 
 #[test]
+fn editable_values_and_protected_identifiers_admit_only_registered_handles() {
+    let vocabulary = vocab_with("x");
+    let policy = "\"Acct\" identifier\n* label";
+    for (operations, expected) in [
+        (&["TYPE_TEXT"][..], "[filled]"),
+        (&["CLICK"][..], "[withheld]"),
+    ] {
+        let projected = project_value(
+            policy,
+            "Acct",
+            "textbox",
+            operations,
+            Json::String("REF-DEMOX".into()),
+            vocabulary.clone(),
+        );
+        assert_eq!(projected.as_str(), Some(expected));
+    }
+}
+
+#[test]
 fn policy_value_measure_shapes_and_quasi_withholds() {
     let v = vocab_with("Total");
     let shaped = project_value(

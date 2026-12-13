@@ -24,6 +24,8 @@ Start with a task your agent performs. Decide what the model needs to recognize 
 | A distinctive format identifies a value even in prose | Supply a Rust regular expression. The entire nonempty match is the value to protect. | `\bLOT-[0-9]{3}\b` |
 | The raw value is already known at registration | Supply the raw value and vault handle as a token pair when constructing the projection. | A case reference already held by the application |
 
+For an editable textbox, ordinary filled text projects to `[filled]`. To display a value as a handle, the projection checks its registered handles. A handle-shaped identifier from the page receives the usual field treatment.
+
 Discovery runs on the fields selected for the judge protocol. For a field marked `sensitive`, it reads the element’s string value and the current value of any target criterion for that element index. With page-text addressing enabled, a matching label on one line also identifies the next line as a value. Literal occurrences discovered this way are protected throughout the same request, including in caller-authored instructions. A registered value can retain its handle in an echo. Built-in credential checks also run.
 
 ## Configure the Rust worker

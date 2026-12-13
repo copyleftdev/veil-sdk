@@ -27,6 +27,7 @@ impl SecretSource for CountingSource {
 
 struct FillPassword {
     filled: bool,
+    expect_revealed_textbox: bool,
 }
 
 impl Judge for FillPassword {
@@ -37,6 +38,13 @@ impl Judge for FillPassword {
         request: &Json,
     ) -> impl Future<Output = Result<Decision, Infallible>> + Send {
         assert!(!serde_json::to_string(request).unwrap().contains(PASSWORD));
+        if self.filled && self.expect_revealed_textbox {
+            let payload = serde_json::to_value(request).unwrap();
+            let fields = payload["state"]["elements"].as_array().unwrap();
+            let chosen = fields.iter().find(|el| el["index"] == 0).unwrap();
+            assert_eq!(chosen["role"], "textbox");
+            assert_eq!(chosen["value"], "[filled]");
+        }
         if self.filled {
             return ready(Ok(Decision::Done));
         }
@@ -98,7 +106,16 @@ const ADVANCE: &str = r"(() => {
     return !email.isConnected && !!document.querySelector('input[type=password]');
 })()";
 
-async fn run_login(approved: bool) {
+#[derive(PartialEq, Eq)]
+enum LoginCase {
+    Approved,
+    UnexpectedIdp,
+    RevealPassword,
+}
+
+async fn run_login(case: LoginCase) {
+    let approved = case != LoginCase::UnexpectedIdp;
+    let reveal = case == LoginCase::RevealPassword;
     let (app, app_origin) = listener().await;
     let (known, known_origin) = listener().await;
     let (other, other_origin) = listener().await;
@@ -173,16 +190,37 @@ async fn run_login(approved: bool) {
         Projection::with_tokens("gym", vec![], None, false, Vocabulary::default().into());
     let mut worker = Worker::new(
         adapter.with_dynamic_sink(true),
-        FillPassword { filled: false },
+        FillPassword {
+            filled: false,
+            expect_revealed_textbox: reveal,
+        },
         vault,
         projection,
         subject,
         Goal::FillForm,
     )
     .filling("Password", handle);
-    let result = worker.run(2).await;
+    let result = if reveal {
+        assert!(matches!(worker.run(1).await, Err(WorkerError::Budget)));
+        // The observer sees the actual filled password and toggles visibility
+        // before the same worker constructs the next request for the judge.
+        assert_eq!(
+            observer
+                .eval("document.querySelector('input[type=password]').value".into())
+                .await
+                .unwrap(),
+            PASSWORD
+        );
+        observer
+            .eval("document.querySelector('input[type=password]').type = 'text'".into())
+            .await
+            .unwrap();
+        worker.run(1).await
+    } else {
+        worker.run(2).await
+    };
     let value = observer
-        .eval("document.querySelector('input[type=password]').value".into())
+        .eval("document.querySelector('input[name=password]').value".into())
         .await
         .unwrap();
     if approved {
@@ -207,10 +245,15 @@ async fn run_login(approved: bool) {
 
 #[tokio::test]
 async fn redirected_login_fills_the_approved_idp_password_step() {
-    run_login(true).await;
+    run_login(LoginCase::Approved).await;
 }
 
 #[tokio::test]
 async fn redirected_login_refuses_an_unexpected_idp_before_reading_the_vault() {
-    run_login(false).await;
+    run_login(LoginCase::UnexpectedIdp).await;
+}
+
+#[tokio::test]
+async fn revealed_password_is_masked_in_the_next_judge_request() {
+    run_login(LoginCase::RevealPassword).await;
 }
