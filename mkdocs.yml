@@ -1,5 +1,5 @@
 site_name: VEIL
-site_description: Keep vault secrets out of LLM prompts. VEIL lets browser agents use passwords and private identifiers in authorized form fields.
+site_description: Keep vault secrets out of LLM prompts. Explore authorized browser fills and MCP lookups, secret provider adapters, fill diagnostics, and local document views.
 site_url: https://copyleftdev.github.io/veil-sdk/
 repo_url: https://github.com/copyleftdev/veil-sdk
 docs_dir: sdk/docs
@@ -13,10 +13,11 @@ markdown_extensions:
       check_paths: true
 nav:
   - Overview: index.md
+  - Capabilities: capabilities.md
   - Architecture: architecture.md
   - Quickstart: quickstart.md
   - Testing philosophy: testing-philosophy.md
-  - Export private outputs: private-outputs.md
+  - Document exports and fill diagnostics: private-outputs.md
   - Define sensitive data: sensitivity-policy.md
   - Healthcare case study: medical-phi.md
   - How a release works: release-model.md
