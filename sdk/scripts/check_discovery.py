@@ -54,7 +54,10 @@ def main():
         assert meta["og:title"] == meta["twitter:title"], file
         assert meta["twitter:card"] == "summary_large_image" and meta["og:image:alt"], file
         image = meta["og:image"]
-        assert image == meta["twitter:image"] and image.startswith(BASE), file
+        assert image == meta["twitter:image"] == head.structured[0]["image"] and image.startswith(BASE), file
+        assert meta["og:image:alt"] == meta["twitter:image:alt"], file
+        if path in {"capabilities", "private-outputs"}:
+            assert image == BASE + "assets/social/capabilities.png", file
         data = (SITE / image[len(BASE):]).read_bytes()
         assert data[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", data[16:24]) == (1200, 630), file
         assert head.structured[0]["url"] == url, file

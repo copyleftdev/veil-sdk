@@ -4,7 +4,7 @@
 
 [![Tip my tokens](https://tokentip.to/badge/copyleftdev.svg?logo=1)](https://tokentip.to/@copyleftdev)
 
-[![VEIL SDK. Keep vault secrets out of LLM prompts.](sdk/docs/assets/social/repository.png)](https://copyleftdev.github.io/veil-sdk/)
+[![VEIL SDK. Keep secrets out of the prompt. The agent gets a handle and the approved destination receives the private value.](sdk/docs/assets/social/repository.png)](https://copyleftdev.github.io/veil-sdk/)
 
 </div>
 

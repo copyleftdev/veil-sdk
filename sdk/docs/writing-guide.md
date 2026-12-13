@@ -79,7 +79,7 @@ Source disclosures use `pymdownx.snippets` inside fenced code blocks. Give the d
 
 Set `search_title` and `description` in each guide’s Markdown front matter. Describe the question a reader can answer on that page. The template uses these values for search snippets, link previews, and structured data. The site also publishes a [guide index for assistants](https://copyleftdev.github.io/veil-sdk/llms.txt) and a [sitemap](https://copyleftdev.github.io/veil-sdk/sitemap.xml).
 
-Share a guide’s canonical Pages URL to use its large-image preview. The PNGs are available separately for posts: [overview card](assets/social/overview.png), [architecture card](assets/social/architecture.png), and [repository card](assets/social/repository.png). To configure the preview for links to the GitHub repository itself, upload the 1280 × 640 repository card under **Settings → General → Social preview**.
+Share a guide’s canonical Pages URL to use its large-image preview. The PNGs are available separately for posts: [overview card](assets/social/overview.png), [capabilities and private outputs card](assets/social/capabilities.png), [architecture card](assets/social/architecture.png), and [repository card](assets/social/repository.png). To configure the preview for links to the GitHub repository itself, upload the 1280 × 640 repository card under **Settings → General → Social preview**.
 
 ## Maintain the security badges
 
