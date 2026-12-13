@@ -53,7 +53,7 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ 'assets/type/instrumentserif.woff2' | url }}">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ 'assets/type/dmsans.woff2' | url }}">
   <link rel="stylesheet" href="{{ 'assets/site.css' | url }}">
-{% if page and (page.is_homepage or page.url == 'architecture/') %}
+{% if page and (page.is_homepage or page.url in ['architecture/', 'testing-philosophy/']) %}
   <script defer src="{{ 'assets/motion.js' | url }}"></script>
   {% endif %}
 {% if page and page.url.startswith('architecture/') and page.url != 'architecture/' %}

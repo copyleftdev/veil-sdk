@@ -116,8 +116,12 @@ footer{margin-top:3rem;border-top:1px solid var(--rule)}footer .shell{min-height
 .kinetic .chapter { min-height:49vh; padding-top:2.4rem }
 .kinetic .routes > g { display:none }
 .kinetic .routes .active { display:inline }
+.review-walk .signal :is(svg,img) { aspect-ratio:560 / 348 }
+.review-walk:not(.kinetic) .signal { position:static }
 @media (prefers-reduced-motion:no-preference) {
-  .kinetic .active use { stroke-dasharray:1; animation:trace-route .48s cubic-bezier(.22,1,.36,1) var(--delay) both }
+  .review-walk.kinetic .active .rv-arrival { animation:arrive-at-plane .45s cubic-bezier(.22,1,.36,1) both }
+  @keyframes arrive-at-plane { from { opacity:0; transform:translateY(-18px) } to { opacity:1; transform:translateY(0) } }
+  .kinetic .routes .active use { stroke-dasharray:1; animation:trace-route .48s cubic-bezier(.22,1,.36,1) var(--delay) both }
   @keyframes trace-route { from { stroke-dashoffset:1; opacity:0 } 15% { opacity:1 } to { stroke-dashoffset:0; opacity:1 } }
 }
 @media(max-width:52rem) {

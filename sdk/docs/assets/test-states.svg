@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 348" role="img" aria-labelledby="review-title review-desc">
+  <title id="review-title">What the test observers see</title>
+  <desc id="review-desc">Three aligned planes show a provider read, the grant check or ledger commit, and the receiving field or billing service. Their labels give the observed state for the selected trial.</desc>
+  <defs>
+    <pattern id="rv-grid" width="32" height="16" patternUnits="userSpaceOnUse"><path d="m0 8 16-8 16 8-16 8Z" fill="none" stroke="#63516b" stroke-width=".65"/></pattern>
+    <linearGradient id="rv-plane" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#eedff4"/><stop offset="1" stop-color="#9e86b1"/></linearGradient>
+    <g id="rv-deck">
+      <path d="m54 61 131-57 153 63-131 58Z" fill="url(#rv-plane)" stroke="#efddf6"/>
+      <path d="m54 61 153 64v8L54 69Z" fill="#8c739a" stroke="#c6afd2"/>
+      <path d="m207 125 131-58v8l-131 58Z" fill="#70587e" stroke="#b79dc5"/>
+    </g>
+    <g id="rv-pad">
+      <path d="m126 69 52-23 75 31-52 23Z" fill="#493650" stroke="#9984a3"/>
+      <path d="m135 69 43-19 65 27-42 19Z" fill="none" stroke="#9f8bab" stroke-dasharray="4 3"/>
+    </g>
+    <g id="rv-token">
+      <path d="m170 62 17-7 21 9-17 8Z" fill="#ffcb98" stroke="#ffdab7"/>
+      <path d="m170 62 21 10v5l-21-9Z" fill="#ec925b"/>
+      <path d="m191 72 17-8v5l-17 8Z" fill="#b86635"/>
+    </g>
+    <g id="rv-refusal" fill="none" stroke="#ffca92" stroke-width="4" stroke-linecap="round">
+      <path d="m181 63 25 10m-2-14-22 16"/>
+    </g>
+    <g id="rv-seal" fill="none" stroke="#ffca92" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m181 65 11 7 22-15"/>
+    </g>
+    <g id="rv-ledger">
+      <path d="m132 62 49-21 68 29-49 21Z" fill="#4e3c58" stroke="#756480"/>
+      <path d="m132 62 68 29v6l-68-28Z" fill="#786382"/>
+      <path d="m200 91 49-21v6l-49 21Z" fill="#614c6e"/>
+      <path d="m150 61 30-13m-19 18 30-13m-18 18 30-13" fill="none" stroke="#d6c0e1" stroke-width="2.5"/>
+    </g>
+    <g id="rv-vault" stroke="#f3e6fa" stroke-width="1.1">
+      <path d="M157 45v23c0 6 13 11 29 11s29-5 29-11V45" fill="#826c93"/>
+      <path d="M157 54c0 6 13 11 29 11s29-5 29-11m-58 7c0 6 13 11 29 11s29-5 29-11" fill="none"/>
+      <ellipse cx="186" cy="45" rx="29" ry="11" fill="#decee8"/>
+      <ellipse cx="186" cy="45" rx="19" ry="6" fill="none" stroke="#9a83a5"/>
+    </g>
+  </defs>
+  <style>
+    .rv-frame {display:none}
+    .rv-frame:first-child,.rv-frame.active {display:inline}
+    .review-walk.kinetic .rv-frame:not(.active) {display:none}
+  </style>
+  <rect width="560" height="348" fill="#302338"/>
+  <path d="M10 162 177 90l224 93v53l-171 85L10 227Z" fill="url(#rv-grid)" opacity=".68"/>
+  <g fill="none" stroke="#aa90b6" stroke-dasharray="3 6" opacity=".6"><path d="M54 88v168m153-117v181m131-221v169M185 33v172"/></g>
+  <!-- Draw from the receiver upward, as the front edges of the shelves overlap. -->
+  <g transform="translate(0 185)"><use href="#rv-deck"/><use href="#rv-pad"/></g>
+  <g transform="translate(0 105)"><use href="#rv-deck"/><use href="#rv-ledger"/></g>
+  <g transform="translate(0 25)"><use href="#rv-deck"/><use href="#rv-vault"/></g>
+  <g fill="none" stroke="#bea3ca" stroke-width="1">
+    <path d="m294 79 19-10h47m-66 90 19-10h47m-66 90 19-10h47"/>
+  </g>
+  <g fill="#ffb881"><circle cx="294" cy="79" r="2.5"/><circle cx="294" cy="159" r="2.5"/><circle cx="294" cy="239" r="2.5"/></g>
+  <g font-family="system-ui,sans-serif">
+    <g class="rv-frames" fill="#fff6ff" font-size="20" font-weight="600">
+      <g class="rv-frame" data-frame="0">
+        <text x="24" y="29" fill="#e4c8ef" font-size="17">Browser fill</text>
+        <text x="371" y="68" fill="#dfc9e7" font-size="16" font-weight="400">Provider</text><text x="371" y="93">0 reads</text>
+        <text x="371" y="148" fill="#dfc9e7" font-size="16" font-weight="400">Grant check</text><text x="371" y="173">Refused</text>
+        <text x="371" y="228" fill="#dfc9e7" font-size="16" font-weight="400">Browser field</text><text x="371" y="253">0 writes</text>
+        <g transform="translate(0 105)"><g class="rv-arrival"><use href="#rv-refusal"/></g></g>
+      </g>
+      <g class="rv-frame" data-frame="1">
+        <text x="24" y="29" fill="#e4c8ef" font-size="17">Browser fill</text>
+        <text x="371" y="68" fill="#dfc9e7" font-size="16" font-weight="400">Provider</text><text x="371" y="93">1 read</text>
+        <text x="371" y="148" fill="#dfc9e7" font-size="16" font-weight="400">Grant check</text><text x="371" y="173">Refused</text>
+        <text x="371" y="228" fill="#dfc9e7" font-size="16" font-weight="400">Browser field</text><text x="371" y="253">0 writes</text>
+        <g transform="translate(0 25)"><g class="rv-arrival"><use href="#rv-token"/></g></g>
+        <g transform="translate(0 105)"><g class="rv-arrival"><use href="#rv-refusal"/></g></g>
+      </g>
+      <g class="rv-frame" data-frame="2">
+        <text x="24" y="29" fill="#e4c8ef" font-size="17">Browser fill</text>
+        <text x="371" y="68" fill="#dfc9e7" font-size="16" font-weight="400">Provider</text><text x="371" y="93">1 read</text>
+        <text x="371" y="148" fill="#dfc9e7" font-size="16" font-weight="400">Grant check</text><text x="371" y="173">Passed</text>
+        <text x="371" y="228" fill="#dfc9e7" font-size="16" font-weight="400">Browser field</text><text x="371" y="253">1 write</text>
+        <g transform="translate(0 185)"><g class="rv-arrival"><use href="#rv-token"/></g></g>
+        <g transform="translate(0 105)"><g class="rv-arrival"><use href="#rv-seal"/></g></g>
+      </g>
+      <g class="rv-frame" data-frame="3">
+        <text x="24" y="29" fill="#e4c8ef" font-size="17">Gateway lookup</text>
+        <text x="371" y="68" fill="#dfc9e7" font-size="16" font-weight="400">Provider</text><text x="371" y="93">1 read</text>
+        <text x="371" y="148" fill="#dfc9e7" font-size="16" font-weight="400">SQLite ledger</text><text x="371" y="173">Available</text>
+        <text x="371" y="228" fill="#dfc9e7" font-size="16" font-weight="400">Billing</text><text x="371" y="253">0 receipts</text>
+        <g transform="translate(0 25)"><g class="rv-arrival"><use href="#rv-token"/></g></g>
+      </g>
+      <g class="rv-frame" data-frame="4">
+        <text x="24" y="29" fill="#e4c8ef" font-size="17">Gateway lookup</text>
+        <text x="371" y="68" fill="#dfc9e7" font-size="16" font-weight="400">Provider</text><text x="371" y="93">1 read</text>
+        <text x="371" y="148" fill="#dfc9e7" font-size="16" font-weight="400">SQLite ledger</text><text x="371" y="173">Spent</text>
+        <text x="371" y="228" fill="#dfc9e7" font-size="16" font-weight="400">Billing</text><text x="371" y="253">0 receipts</text>
+        <g transform="translate(0 105)"><g class="rv-arrival"><use href="#rv-seal"/></g></g>
+      </g>
+      <g class="rv-frame" data-frame="5">
+        <text x="24" y="29" fill="#e4c8ef" font-size="17">Gateway lookup</text>
+        <text x="371" y="68" fill="#dfc9e7" font-size="16" font-weight="400">Provider</text><text x="371" y="93">1 read</text>
+        <text x="371" y="148" fill="#dfc9e7" font-size="16" font-weight="400">SQLite ledger</text><text x="371" y="173">Spent</text>
+        <text x="371" y="228" fill="#dfc9e7" font-size="16" font-weight="400">Billing</text><text x="371" y="253">1 receipt</text>
+        <g transform="translate(0 185)"><g class="rv-arrival"><use href="#rv-token"/></g></g>
+        <g transform="translate(0 105)"><g class="rv-arrival"><use href="#rv-seal"/></g></g>
+      </g>
+    </g>
+  </g>
+</svg>
