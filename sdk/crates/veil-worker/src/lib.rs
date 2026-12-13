@@ -3,6 +3,10 @@
 //! the vault's grant check against the live measurement (E04/E08). The judge never sees plaintext;
 //! the adapter receives a value only after the grant cleared.
 
+mod diagnostic;
+
+pub use diagnostic::FillDiagnostic;
+
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
@@ -217,6 +221,24 @@ impl<A: Adapter, J: Judge> Worker<A, J> {
         max_steps: u32,
         mut on_refusal: impl FnMut(FillCheckStage, FillRefusal),
     ) -> Result<Outcome, WorkerError<A::Error, J::Error>> {
+        self.run_with_diagnostics(max_steps, |event| {
+            if let FillDiagnostic::Refused { stage, reason } = event {
+                on_refusal(stage, reason);
+            }
+        })
+        .await
+    }
+
+    /// Report fill acknowledgments and check refusals as bounded diagnostic events.
+    /// An execution error can have an unknown delivery outcome and emits neither.
+    ///
+    /// # Errors
+    /// Returns the same errors as [`Self::run`].
+    pub async fn run_with_diagnostics(
+        &mut self,
+        max_steps: u32,
+        mut observe: impl FnMut(FillDiagnostic),
+    ) -> Result<Outcome, WorkerError<A::Error, J::Error>> {
         for _ in 0..max_steps {
             self.clock += 1;
             let state = self.adapter.observe().await.map_err(WorkerError::Adapter)?;
@@ -239,10 +261,16 @@ impl<A: Adapter, J: Judge> Worker<A, J> {
                         .await
                         .inspect_err(|err| match err {
                             WorkerError::Denied { denied, .. } => {
-                                on_refusal(check_stage, FillRefusal::Grant(*denied));
+                                observe(FillDiagnostic::Refused {
+                                    stage: check_stage,
+                                    reason: FillRefusal::Grant(*denied),
+                                });
                             }
                             WorkerError::Adapter(_) => {
-                                on_refusal(check_stage, FillRefusal::MeasurementFailed);
+                                observe(FillDiagnostic::Refused {
+                                    stage: check_stage,
+                                    reason: FillRefusal::MeasurementFailed,
+                                });
                             }
                             _ => {}
                         })?;
@@ -253,6 +281,9 @@ impl<A: Adapter, J: Judge> Worker<A, J> {
                 .execute(&action)
                 .await
                 .map_err(WorkerError::Adapter)?;
+            if matches!(action, Action::Fill { .. }) {
+                observe(FillDiagnostic::Acknowledged);
+            }
         }
         Err(WorkerError::Budget)
     }

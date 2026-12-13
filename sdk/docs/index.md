@@ -106,7 +106,7 @@ The gym checks the MCP transcript for the synthetic secrets and verifies the rec
 
 </div>
 
-**Where this guarantee ends.** The approved destination receives the value. If your application separately sends screenshots or logs to a model, those inputs have their own path and need their own checks. [Read what the harness covers](boundary-review.md#what-changes-when-the-secret-changes)
+**Where this guarantee ends.** The approved destination receives the value. For a fill log or status image, export the worker’s bounded event. Raw screenshots and application logs still have their own path. [Export diagnostics and local document views](private-outputs.md)
 
 </section>
 
