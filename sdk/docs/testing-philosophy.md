@@ -5,17 +5,72 @@ description: "See how VEIL tests who saw a secret, where it went, and whether a 
 
 # Testing philosophy
 
-A browser worker times out while filling a password. Should it try again? From the worker’s perspective, a field that never received the password and a field that received it just before the acknowledgment disappeared can look the same. For the person issuing the credential, the difference matters.
+If a worker loses its reply, is it safe to retry? Count what happened at each end of the handoff. The gym watches the provider, the grant, and the destination independently.
 
-We design the gym around questions like this. Each test names a promise, gives the system a chance to break it, and checks the outcome where someone could observe the harm. For a protected fill, that means inspecting what the model saw, what the vault released, and what the receiving field actually got.
+Scroll through three trials of the same browser fill, then three places a gateway can stop during an invoice lookup. Each chapter starts with a fresh trial. The diagram shows what the observers recorded on the first attempt.
 
-For a tool call, we can observe the same handoff on the wire. The [protocol gym](run-the-protocol-gym.md) compares what an MCP client saw with what an HTTP service received, including when the service lost its reply.
+<div class="walk review-walk" markdown="1">
+<figure class="signal" markdown="1">
 
-A caller can receive `unavailable` for two different reasons. In the authentication gym we check the status emitted by billing itself. HTTP 503 shows that billing could not reach the issuer. HTTP 401 after revocation shows that billing checked and refused the credential. A test that watched only the caller would miss that difference. [Compare the observed responses](authentication-gym.md#read-a-verified-run)
+![In the first browser trial the form changes before the read. The provider records zero reads, the grant check refuses the fill, and the field records zero writes.](assets/test-states.svg)
 
-The Chromium gym also follows a password into the next model turn. An independent browser connection confirms the approved field holds the synthetic password and toggles it to plain text. The judge checks that the same control arrives as a textbox with `[filled]` and that the complete request omits the password. The [refusal diagnostics](release-model.md#diagnose-a-refused-fill) cover the other outcome, when a form change stops the fill.
+<figcaption><span data-counter>Browser fill</span><strong data-title>Refuse before the read</strong></figcaption>
+<nav class="signal-controls" hidden aria-label="Test walkthrough chapters">
+<button type="button" data-back aria-label="Previous chapter">←</button>
+<div class="step-links"></div>
+<button type="button" data-forward aria-label="Next chapter">→</button>
+</nav>
+</figure>
+<div class="chapters" markdown="1">
 
-To test whether a different private value changes what the judge sees, the review harness compares complete requests across paired runs. It also checks what survives when a gateway process stops between committing a grant and sending an invoice lookup. [Run the boundary review harness](boundary-review.md)
+<section class="chapter" markdown="1">
+
+## Refuse before the read
+
+A grant approves a particular form. Change the form before the worker checks it and the worker reports `StalePage` at `BeforeRead`. The provider records **zero reads**. An independent Chromium connection confirms that the field stayed empty and received **zero writes**.
+
+</section>
+<section class="chapter" markdown="1">
+
+## Recheck after the read
+
+Now change the form while the provider is returning the value. The first check passed, so the provider records **one read**. The second check catches the change before assignment. The refusal moves to `AfterRead` and the field still records **zero writes**.
+
+</section>
+<section class="chapter" markdown="1">
+
+## Release to the field
+
+Keep the approved form stable. Both checks pass. The provider records **one read** and the field records **one write** of the exact synthetic value. On the next turn the model sees `[filled]`.
+
+The harness repeats each browser trial with a different secret of a different length. It checks that the complete model requests match byte for byte across the pair. [Inspect the paired trials](boundary-review.md#what-changes-when-the-secret-changes)
+
+</section>
+<section class="chapter" markdown="1">
+
+## Stop before the commit
+
+Switch to a gateway with a single-use grant. Stop the process after Vault returns the credential and before SQLite commits. The ledger still shows the grant as **available**, and billing has **zero receipts**. A fresh gateway can retry the same handle. That retry reads Vault again, returns `paid`, and leaves one receipt.
+
+</section>
+<section class="chapter" markdown="1">
+
+## Spend before sending
+
+Stop the gateway one transition later, after SQLite commits and before the HTTP send. The ledger shows **spent**. Billing still has **zero receipts**. Retrying the same handle returns `lease_consumed` without another Vault read. The invoice lookup never reaches billing.
+
+</section>
+<section class="chapter" markdown="1">
+
+## Lose the reply after delivery
+
+This time billing receives the lookup and replies before the gateway stops. The ledger again shows **spent** and the retry again returns `lease_consumed`. Billing now has **one receipt** for the approved route, account, and bearer. That receipt distinguishes this outcome from the previous trial. [Reproduce the gateway interruptions](boundary-review.md#what-survives-process-interruption)
+
+</section>
+</div>
+</div>
+
+The [protocol gym](run-the-protocol-gym.md) also compares the MCP client’s view with what an HTTP service received. In the [authentication gym](authentication-gym.md#read-a-verified-run), the same public `unavailable` result can accompany a billing HTTP 503 during an issuer outage or HTTP 401 after revocation. In Chromium, the gym toggles a filled password to plain text and checks the next model request still omits it. [Inspect the browser’s refusal diagnostics](release-model.md#diagnose-a-refused-fill)
 
 ## Security checks
 
