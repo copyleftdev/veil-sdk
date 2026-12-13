@@ -21,7 +21,7 @@ In **SDK CI and release**, open **Boundary review harness** and download **bound
 
 ## What changes when the secret changes?
 
-Each schedule runs twice through the real browser worker, using different synthetic values of different lengths. A reusable fixture grant keeps the public handle identical. Between trials the harness resets the field, form change, write counter, and recording judge. It compares the full serialized requests byte for byte and compares the typed refusal events. A separate browser connection checks the final field and counts its input events. The fixture provider counts reads.
+Each schedule runs twice through the real browser worker, using different synthetic values of different lengths. A reusable fixture grant keeps the public handle identical. Between trials the harness resets the field, form change, write counter, and recording judge. It compares the full serialized requests byte for byte and compares the typed refusal events. A separate browser connection checks the final field value and separately counts assignments to that input and the input events it receives. The fixture provider counts reads.
 
 | Form schedule | Reads per trial | Field writes per trial | What the observer must see |
 | --- | ---: | ---: | --- |

@@ -20,6 +20,26 @@ use veil_worker::{
 
 const CHANGE_FORM: &str = "(() => { const e = document.createElement('input'); e.type = 'hidden'; document.forms[0].append(e); return true; })()";
 
+const INSTALL_OBSERVER: &str = r"(() => {
+    const target = document.querySelector('input');
+    const proto = HTMLInputElement.prototype;
+    const value = Object.getOwnPropertyDescriptor(proto, 'value');
+    window.reviewCounts = { writes: 0, inputs: 0 };
+    Object.defineProperty(proto, 'value', { ...value, set(next) {
+        value.set.call(this, next);
+        if (this === target) window.reviewCounts.writes++;
+    }});
+    target.addEventListener('input', () => window.reviewCounts.inputs++);
+    return true;
+})()";
+
+const RESET_TRIAL: &str = r"(() => {
+    document.querySelector('input[type=hidden]')?.remove();
+    document.querySelector('input').value = '';
+    window.reviewCounts = { writes: 0, inputs: 0 };
+    return true;
+})()";
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Schedule {
     Authorized,
@@ -89,6 +109,12 @@ impl Judge for RecordingJudge {
 
 #[tokio::test]
 async fn paired_secrets_preserve_judge_requests_and_refusal_events() {
+    tokio::time::timeout(std::time::Duration::from_secs(60), run_pairs())
+        .await
+        .expect("paired browser trials timed out");
+}
+
+async fn run_pairs() {
     let chrome = Chrome::launch(0).unwrap();
     let observer = Arc::new(AsyncMutex::new(
         WsCdp::connect(&chrome.ws_url).await.unwrap(),
@@ -103,7 +129,7 @@ async fn paired_secrets_preserve_judge_requests_and_refusal_events() {
     observer
         .lock()
         .await
-        .eval("document.forms[0].addEventListener('input', () => window.reviewWrites++)".into())
+        .eval(INSTALL_OBSERVER.into())
         .await
         .unwrap();
     let measured = adapter.measure_sink("Reference").await.unwrap();
@@ -172,7 +198,7 @@ async fn paired_secrets_preserve_judge_requests_and_refusal_events() {
         ] {
             let authorized = expected_stage.is_none();
             let mut browser = observer.lock().await;
-            browser.eval("(() => { document.querySelector('input[type=hidden]')?.remove(); document.querySelector('input').value = ''; window.reviewWrites = 0; return true; })()".into()).await.unwrap();
+            browser.eval(RESET_TRIAL.into()).await.unwrap();
             if schedule == Schedule::ChangeBeforeRead {
                 browser.eval(CHANGE_FORM.into()).await.unwrap();
             }
@@ -210,12 +236,13 @@ async fn paired_secrets_preserve_judge_requests_and_refusal_events() {
             let observation = observer
                 .lock()
                 .await
-                .eval("[window.reviewWrites, document.querySelector('input').value]".into())
+                .eval("[window.reviewCounts.writes, window.reviewCounts.inputs, document.querySelector('input').value]".into())
                 .await
                 .unwrap();
             assert!(
                 observation
                     == json!([
+                        usize::from(authorized),
                         usize::from(authorized),
                         if authorized { &secret } else { "" }
                     ]),
@@ -242,7 +269,7 @@ async fn paired_secrets_preserve_judge_requests_and_refusal_events() {
                 report.push(json!({"schedule": name, "trials": 2, "judge_requests_per_trial": transcript.0.len(),
                     "refusal_events": transcript.1.iter().map(|(stage, reason)|
                         json!({"stage": format!("{stage:?}"), "reason": format!("{reason:?}")})).collect::<Vec<_>>(), "provider_reads_per_trial": completed.reads,
-                    "field_writes_per_trial": observation[0], "public_transcripts_equal": true}));
+                    "field_writes_per_trial": observation[0], "input_events_per_trial": observation[1], "public_transcripts_equal": true}));
             } else {
                 baseline = Some(transcript);
             }

@@ -6,6 +6,7 @@
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -16,9 +17,21 @@ from protocol_gym import SDK, run_container_cases
 def main():
     with TemporaryDirectory(prefix="veil-review-") as directory:
         results = Path(directory) / "browser.json"
-        subprocess.run(["cargo", "test", "--locked", "-p", "veil-gym", "--features", "browser",
-                        "--test", "review_privacy"], cwd=SDK, check=True, stdout=sys.stderr, timeout=600,
-                       env={**os.environ, "VEIL_REVIEW_BROWSER_REPORT": str(results)})
+        command = ["cargo", "test", "--locked", "-p", "veil-gym", "--features", "browser",
+                   "--test", "review_privacy"]
+        with subprocess.Popen(command, cwd=SDK, stdout=sys.stderr, start_new_session=True,
+                              env={**os.environ, "VEIL_REVIEW_BROWSER_REPORT": str(results)}) as cargo:
+            try:
+                status = cargo.wait(timeout=600)
+            except (subprocess.TimeoutExpired, KeyboardInterrupt):
+                # Cargo, its test binary, and Chromium belong to this invocation.
+                try:
+                    os.killpg(cargo.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                raise
+            if status:
+                raise subprocess.CalledProcessError(status, command)
         browser = json.loads(results.read_text())
     gateway = run_container_cases("review_gateway.py")
     # Guard the advertised coverage if discovery skips a scenario or a fixture is removed.
