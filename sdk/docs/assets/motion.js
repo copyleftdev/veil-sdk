@@ -13,16 +13,42 @@ async function loadDrawing(figure) {
   return drawing;
 }
 
-async function animateFill(figure) {
+async function animateHandoff(figure) {
   const drawing = await loadDrawing(figure);
-  const slider = figure.querySelector("input");
+  const slider = figure.querySelector("input[type=range]");
   const caption = figure.querySelector("[data-phase]");
   const planes = drawing.querySelectorAll("[data-plane]");
   const labels = drawing.querySelectorAll("[data-labels], [data-guides]");
   const value = drawing.querySelector("[data-value]");
   const gate = drawing.querySelector("[data-gate]");
-  const captions = ["The model sees the field", "The worker checks the grant", "Value released to the field"];
-  const offsets = {model: 91, grant: 0, browser: -91};
+  const runs = {
+    invoice: {
+      caller: "MCP handle", recipient: "Billing API",
+      phases: ["The agent calls invoice_status with a handle", "The gateway checks the billing contract", "Billing receives the credential. The agent sees paid."]
+    },
+    shipment: {
+      caller: "MCP handle", recipient: "Shipping API",
+      phases: ["The agent calls shipment_status with a handle", "The gateway checks the shipping contract", "Shipping receives the credential. The agent sees shipped."]
+    },
+    browser: {
+      caller: "Model handle", recipient: "Browser field",
+      phases: ["The model selects the case reference field", "The worker checks the form against the grant", "The field receives the private case reference."]
+    }
+  };
+  const picker = figure.querySelector(".run-picker");
+  const runTitle = figure.querySelector("[data-run-title]");
+  const offsets = {model: 91, grant: 0, destination: -91};
+  let run;
+
+  function selectRun(input) {
+    run = runs[input.value];
+    runTitle.textContent = input.labels[0].textContent.trim();
+    drawing.querySelector("[data-caller]").textContent = run.caller;
+    drawing.querySelector("[data-recipient]").textContent = run.recipient;
+    for (const symbol of drawing.querySelectorAll("[data-symbol]")) {
+      symbol.style.display = symbol.dataset.symbol === input.value ? "inline" : "none";
+    }
+  }
   let frame = 0;
   let scrollFrame = 0;
   let progress = 1;
@@ -49,9 +75,9 @@ async function animateFill(figure) {
     gate.style.strokeWidth = progress > 0.38 && progress < 0.76 ? "4" : "1.5";
     value.style.opacity = bound((progress - 0.73) / 0.16);
     const phase = progress < 0.38 ? 0 : progress < 0.76 ? 1 : 2;
-    caption.textContent = captions[phase];
+    caption.textContent = run.phases[phase];
     slider.value = Math.round(progress * 100);
-    slider.setAttribute("aria-valuetext", slider.value + "%, " + captions[phase]);
+    slider.setAttribute("aria-valuetext", slider.value + "%, " + run.phases[phase]);
   }
 
   function play() {
@@ -69,11 +95,19 @@ async function animateFill(figure) {
     frame = requestAnimationFrame(tick);
   }
 
+  picker.addEventListener("change", event => {
+    observer.disconnect();
+    selectRun(event.target);
+    play();
+  });
   slider.addEventListener("input", () => {
+    observer.disconnect();
     cancelAnimationFrame(frame);
     render(Number(slider.value) / 100);
   });
   figure.querySelector("[data-replay]").addEventListener("click", play);
+  selectRun(picker.querySelector(":checked"));
+  picker.hidden = false;
   figure.querySelector(".film-controls").hidden = false;
   render(1);
   // Mobile readers reach the plate after the introduction. Start when it comes into view.
@@ -182,5 +216,5 @@ async function animateWalk(walk) {
 
 const plate = document.querySelector(".plate");
 const walk = document.querySelector(".walk");
-if (plate) animateFill(plate).catch(() => {});
+if (plate) animateHandoff(plate).catch(() => {});
 if (walk) animateWalk(walk).catch(() => {});

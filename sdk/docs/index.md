@@ -1,6 +1,6 @@
 ---
 search_title: "VEIL SDK | Keep vault secrets out of LLM prompts"
-description: "Keep passwords and private identifiers out of LLM prompts. Authorize a browser fill or an MCP lookup and check what the recipient received."
+description: "Let an agent use a vault secret through a handle and a scoped grant. Follow an MCP invoice lookup, shipment lookup, or browser fill from request to delivery."
 ---
 
 <section class="hero" markdown="1">
@@ -8,20 +8,28 @@ description: "Keep passwords and private identifiers out of LLM prompts. Authori
 
 # Keep vault secrets out of LLM prompts.
 
-An agent can sign in to a portal or look up an invoice without putting the password or billing token in its prompt. For a browser fill, the model selects a field and VEIL checks where the form will send it. For an MCP lookup, the model supplies a handle and the gateway sends the credential to the approved service.
+Give an agent a handle to a secret. A grant names who can use it, for which operation, and where the value may go. VEIL checks that grant before trusted code delivers the value to the approved destination.
 
-[Explore the architecture](architecture.md) [Run a local fill](quickstart.md)
+The same Rust grant checks protect an MCP tool calling an HTTP service and a worker filling a browser field. Choose a run to follow the handle, the check, and the delivery.
+
+[Explore the architecture](architecture.md) [Run the MCP gateway](mcp-gateway.md) [Try a browser fill](quickstart.md)
 
 </div>
 <figure class="plate" markdown="1">
+<fieldset class="run-picker" hidden>
+<legend>Choose a run</legend>
+<label><input type="radio" name="handoff-run" value="invoice" checked>Invoice lookup</label>
+<label><input type="radio" name="handoff-run" value="shipment">Shipment lookup</label>
+<label><input type="radio" name="handoff-run" value="browser">Browser fill</label>
+</fieldset>
 
-![Three layers of a fill. The model sees a field, the worker checks its grant, and the approved browser field receives the value.](assets/handoff.svg)
+![Three planes of a protected operation. The caller sees a handle, trusted code checks the grant, and the approved destination receives the private value.](assets/handoff.svg)
 
-<figcaption><span>Protected fill</span><strong data-phase>Value released to the field</strong></figcaption>
+<figcaption><span data-run-title>Protected operation</span><strong data-phase>The approved destination receives the value</strong></figcaption>
 <div class="film-controls" hidden>
 <button type="button" data-replay>Replay</button>
-<label for="fill-progress">Scrub the fill</label>
-<input id="fill-progress" type="range" min="0" max="100" value="100">
+<label for="run-progress">Run progress</label>
+<input id="run-progress" type="range" min="0" max="100" value="100">
 </div>
 </figure>
 </section>
@@ -31,19 +39,19 @@ An agent can sign in to a portal or look up an invoice without putting the passw
 
 ## What crossed the boundary?
 
-In the SDK example, a scripted judge selects the Case reference field in a support portal. The example records every request shown to the judge and every action passed to an in-memory browser adapter. You can inspect both sides of the handoff in a single run.
+An invoice agent calls `invoice_status` with a handle. The gateway reads the private account ID and bearer from Vault and sends them to billing. Only the allowed status comes back to the agent. The protocol gym inspects the MCP transcript and counts requests at billing.
 
-[Reproduce this result](quickstart.md#try-one-fill-locally)
+[Inspect the invoice run](run-the-protocol-gym.md#follow-one-invoice-lookup)
 
 </div>
 <div class="terminal" markdown="1">
 
-**05_worker** · local example
+**Approved invoice lookup** · protocol gym
 
 ```text
-outcome                     : Ok(Done)
-the model ever saw the secret: false
-the value reached the field  : true
+Caller result       paid
+Vault reads         1
+Billing requests    1
 ```
 
 </div>
@@ -53,9 +61,11 @@ the value reached the field  : true
 
 A VEIL grant authorizes the gateway to call billing. Billing still checks the bearer token. In the auth gym, an invoice lookup returned `paid` while the session was active. After revocation, a fresh grant reached billing, billing returned HTTP 401, and the agent received `unavailable`. [Inspect the authentication gym results](authentication-gym.md#read-a-verified-run)
 
-## How we test a protected fill
+<span id="how-we-test-a-protected-fill"></span>
 
-If a browser writes a password and then loses the acknowledgment, the worker sees a timeout. Our gym checks the field through a separate browser connection and retries with the same grant. Across both attempts, the provider should be read once and the password written once.
+## How we test delivery
+
+If billing receives a lookup and the reply is lost, the protocol gym retries the handle and checks that billing recorded exactly one delivery. If a browser writes a password and then loses the acknowledgment, the worker sees a timeout. Our gym checks the field through a separate browser connection and retries with the same grant. Across both attempts, the provider should be read once and the password written once.
 
 VEIL runs its checks on GitHub Actions. GitHub’s CodeQL scans the code, Google’s OSV-Scanner checks dependencies, and the zizmor project’s action audits our workflows. For the Cloudflare adapter, we use Cloudflare’s Miniflare to rotate a synthetic secret and verify that the next read returns its new value. The live badges link to our run logs.
 
@@ -67,6 +77,7 @@ For an HTTP lookup, the [MCP gateway](mcp-gateway.md) lets an agent call a tool 
 
 | Workflow | How to use VEIL |
 | --- | --- |
+| Look up a shipment | Bind a grant to the shipping endpoint, the private customer field, and the allowed result `shipped`. [Inspect the second tool contract](mcp-gateway.md#run-the-demonstration) |
 | Look up a support case | Register the case reference and approve the search form. Check that the adapter received the reference and the judge never saw it. [Run the case lookup](quickstart.md#try-one-fill-locally) |
 | Read dispatch notes | Withhold a private lot number wherever it appears in the projected request. Check that a similar public product code stays readable. [Define a value pattern](sensitivity-policy.md#choose-how-to-recognize-a-value) |
 | Work with research records | Mark the participant alias field as sensitive. Inspect the judge’s instructions for copies of its value. [Test a field rule](sensitivity-policy.md#verify-a-custom-rule-with-the-python-binding) |
