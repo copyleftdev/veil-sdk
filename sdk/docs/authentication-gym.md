@@ -40,7 +40,7 @@ Open **Authentication lifecycle contracts** in the SDK workflow and download **a
 | --- | --- | --- |
 | HTTP Basic | Request a fixture resource, receive the challenge, then present the approved credentials. | The resource returns 401 with a Basic challenge, then 200. |
 | API key | Rotate a local resource’s key between calls. | The old key changes from 200 to 401. The replacement gets 200. |
-| Mutual TLS | Connect first without a client certificate, then with a certificate from the fixture CA. | The first handshake fails before the request handler runs. The handler records exactly one authenticated request on the second connection. |
+| Mutual TLS | Connect first without a client certificate, then with a certificate from the fixture CA. | The TLS server records that the peer supplied no certificate, and the HTTP handler receives zero requests on that connection. The handler records exactly one authenticated request on the second connection. |
 | Password and TOTP | Submit a password to Keycloak, present an expired code, then a current code. | Chromium displays the OTP validation error after the expired code. The valid code completes the OIDC authorization flow. |
 | OIDC authorization code and PKCE | Exchange a code using the S256 verifier from the initiating session. | The client verifies state, the ID-token signature using discovered keys, issuer, audience, expiry, and nonce. A different audience is refused. |
 | Browser session | Request silent sign-in before and after clearing browser cookies. | An active session returns the same subject. A fresh browser session returns `login_required` and no code. |
