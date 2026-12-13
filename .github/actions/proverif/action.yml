@@ -1,0 +1,20 @@
+name: Verify VEIL symbolic models
+description: Build checksum-pinned ProVerif and check every expected verdict
+runs:
+  using: composite
+  steps:
+    - name: Build ProVerif 2.05 from checksum-verified source
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install --yes --no-install-recommends ocaml
+        curl --fail --location --silent --show-error --retry 3 --max-time 90 \
+          https://bblanche.gitlabpages.inria.fr/proverif/proverif2.05.tar.gz -o proverif.tar.gz
+        echo '4871f53c32ab4a04669a060c4886ba5d9080496963fb980a9a62d2c429ceabc4  proverif.tar.gz' | sha256sum --check
+        tar xzf proverif.tar.gz
+        cd proverif2.05
+        ./build -nointeract
+    - name: Check gateway grants and private outputs
+      shell: bash
+      run: PATH="$RUNNER_TEMP/proverif2.05:$PATH" python3 sdk/scripts/check_proverif.py

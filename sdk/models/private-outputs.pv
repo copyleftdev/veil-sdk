@@ -1,0 +1,21 @@
+(* One document cell and one diagnostic event per invocation. Compare two
+   different private values with the same public structure and event sequence. *)
+free observer: channel.
+free publicValue, withheld, acknowledged, refused: bitstring.
+free logRecord, png, svg: bitstring.
+free usePublic: bitstring.
+(* Public test candidates let the observer detect even a direct echo. *)
+free candidateA, candidateB: bitstring.
+
+let exportCell(cell:bitstring) =
+    if cell = publicValue then out(observer, cell)
+    else out(observer, withheld).
+
+let diagnostic(status:bitstring) =
+    out(observer, ((logRecord,status), (png,status), (svg,status))).
+
+process
+    !(in(observer, (mode:bitstring, outcome:bitstring));
+      let inputValue = choice[candidateA,candidateB] in
+      ((if mode = usePublic then exportCell(publicValue) else exportCell(inputValue))
+       | (if outcome = acknowledged then diagnostic(acknowledged) else diagnostic(refused))))

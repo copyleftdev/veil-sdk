@@ -32,7 +32,7 @@ For MCP clients, the [Vault-backed gateway](sdk/docs/mcp-gateway.md) exposes a c
 ## Testing philosophy
 
 [![Security audits on main](https://github.com/copyleftdev/veil-sdk/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/copyleftdev/veil-sdk/actions/workflows/security.yml?query=branch%3Amain)
-[![ProVerif gateway grant model on main](https://img.shields.io/github/check-runs/copyleftdev/veil-sdk/main?nameFilter=ProVerif%20gateway%20grant%20model&label=ProVerif%20gateway%20model)](https://github.com/copyleftdev/veil-sdk/actions/workflows/security.yml?query=branch%3Amain)
+[![ProVerif models on main](https://img.shields.io/github/check-runs/copyleftdev/veil-sdk/main?nameFilter=ProVerif%20models&label=ProVerif%20models)](https://github.com/copyleftdev/veil-sdk/actions/workflows/sdk.yml?query=branch%3Amain)
 [![SDK and provider tests on main](https://github.com/copyleftdev/veil-sdk/actions/workflows/sdk.yml/badge.svg?branch=main&event=push)](https://github.com/copyleftdev/veil-sdk/actions/workflows/sdk.yml?query=branch%3Amain+event%3Apush)
 [![Public release download verification](https://github.com/copyleftdev/veil-sdk/actions/workflows/verify-release.yml/badge.svg?event=release)](https://github.com/copyleftdev/veil-sdk/actions/workflows/verify-release.yml?query=event%3Arelease)
 

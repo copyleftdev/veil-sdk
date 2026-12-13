@@ -22,19 +22,36 @@ def archive(path, files):
             zipped.writestr(name, xml)
 
 
+@pytest.fixture(params=["python", "cli"])
+def project(request, tmp_path):
+    if request.param == "python":
+        return project_document
+
+    def invoke(path, values):
+        policy = tmp_path / "public.json"
+        policy.write_text(json.dumps(values))
+        result = subprocess.run(
+            [sys.executable, "-m", "veil.documents", str(path), "--public-values", str(policy)],
+            check=True, capture_output=True,
+        )
+        return json.loads(result.stdout)
+
+    return invoke
+
+
 @pytest.mark.parametrize("private", [PRIVATE, "synthetic-private-with-another-length"])
-def test_text_and_csv(tmp_path, private):
+def test_text_and_csv(tmp_path, private, project):
     doc = tmp_path / "private-name.txt"
     doc.write_text("Harmless note\n" + private + " paid\n")
-    assert project_document(doc, PUBLIC)["tables"] == [[["Harmless note"], ["[withheld]"]]]
+    assert project(doc, PUBLIC)["tables"] == [[["Harmless note"], ["[withheld]"]]]
     csv = tmp_path / "input.csv"
     csv.write_bytes(b'\xef\xbb\xbfStatus,Private\r\npaid,"multi,\nline"\r\n')
-    assert project_document(csv, PUBLIC)["tables"] == [
+    assert project(csv, PUBLIC)["tables"] == [
         [["Status", "[withheld]"], ["paid", "[withheld]"]]
     ]
 
 
-def test_word_paragraphs_and_tables(tmp_path):
+def test_word_paragraphs_and_tables(tmp_path, project):
     pytest.importorskip("defusedxml")
     doc = tmp_path / "file.docx"
     archive(doc, {
@@ -46,10 +63,10 @@ def test_word_paragraphs_and_tables(tmp_path):
         "docProps/core.xml": PRIVATE,
         "word/comments.xml": "Status",
     })
-    assert project_document(doc, PUBLIC)["tables"] == [[["Harmless note"], ["[withheld]", "paid"]]]
+    assert project(doc, PUBLIC)["tables"] == [[["Harmless note"], ["[withheld]", "paid"]]]
 
 
-def test_excel_omits_hidden_content_and_formula_cache(tmp_path):
+def test_excel_omits_hidden_content_and_formula_cache(tmp_path, project):
     pytest.importorskip("defusedxml")
     doc = tmp_path / "file.xlsx"
     archive(doc, {
@@ -67,7 +84,7 @@ def test_excel_omits_hidden_content_and_formula_cache(tmp_path):
            <c r="D2" t="str"><f>anything</f><v>paid</v></c><c r="E2"><v>1234</v></c>
            <c r="F2" t="s"><v>0</v></c></row></sheetData></worksheet>''',
     })
-    assert project_document(doc, PUBLIC)["tables"] == [
+    assert project(doc, PUBLIC)["tables"] == [
         [["paid", "", "[withheld]", "[withheld]", "[withheld]", "[withheld]"]]
     ]
 
