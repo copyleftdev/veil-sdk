@@ -2,14 +2,14 @@
 <title id="tx-title">Two gateway processes use one grant</title>
 <desc id="tx-desc">Follow two calls from left to right. A acquires the SQLite writer, checks the grant, reads Vault, checks again, commits the spent bit and sends one HTTP request. B waits for the writer and sees a spent grant.</desc>
 <defs>
-  <pattern id="tx-grid" width="36" height="18" patternUnits="userSpaceOnUse"><path d="m0 9 18-9 18 9-18 9Z" fill="none" stroke="#63536b" stroke-width=".6"/></pattern>
+  <pattern id="tx-grid" width="36" height="18" patternUnits="userSpaceOnUse"><path d="m0 9 18-9 18 9-18 9Z" fill="none" stroke="#675770" stroke-width=".48"/></pattern>
   <linearGradient id="tx-top" x2="1" y2="1"><stop stop-color="#f0e4fa"/><stop offset="1" stop-color="#ae8fc1"/></linearGradient>
   <linearGradient id="tx-copper" x2="1" y2="1"><stop stop-color="#ffdbb0"/><stop offset="1" stop-color="#e59a63"/></linearGradient>
   <g id="tx-base">
     <path d="m-87 8 86-41 92 38-85 44Z" fill="url(#tx-top)" stroke="#f1e5f6"/>
     <path d="m-87 8 93 41v9l-93-42Z" fill="#86738f" stroke="#ab93b7"/>
     <path d="m6 49 85-44v9L6 58Z" fill="#695575" stroke="#ab93b7"/>
-    <path d="m-74 8 73-34 77 32-71 37Z" fill="none" stroke="#9d84ad"/>
+    <path d="m-74 8 73-34 77 32-71 37Z" fill="none" stroke="currentColor"/>
   </g>
   <g id="tx-chip">
     <path d="m-23 0 22-11 24 10L1 11Z" fill="url(#tx-copper)" stroke="#ffe0b7"/>
@@ -26,27 +26,27 @@
 <path data-trace-wire="" d="M90 123h80l44-22h848l47 22h76" pathLength="1" fill="none" stroke="#ffc38c" stroke-width="3.5"/>
 <g fill="#fff4fc" font-family="system-ui,sans-serif" text-anchor="middle">
 <g transform="translate(120 115)" data-unit="0">
-  <use href="#tx-base"/><g class="tx-lift"><use href="#tx-chip" x="-24" y="0"/><use href="#tx-chip" x="23" y="-12"/><g fill="#503748" font-size="12" font-weight="700"><text x="-25" y="2">A</text><text x="23" y="-10">B</text></g></g>
+  <use class="tx-socket" href="#tx-base" color="#9d84ad"/><g class="tx-lift"><use href="#tx-chip" x="-24" y="0"/><use href="#tx-chip" x="23" y="-12"/><g fill="#503748" font-size="12" font-weight="700"><text x="-25" y="2">A</text><text x="23" y="-10">B</text></g></g>
   <text y="-77" font-size="18" font-weight="600">Requests</text>
   <text y="99" fill="#e0cddd" font-family="monospace" font-size="14">Same handle</text>
 </g>
 <g transform="translate(383 115)" data-unit="1">
-  <use href="#tx-base"/><g class="tx-lift"><path d="m-47 9 25-12 19 8-25 12Z" fill="#745d80"/><use href="#tx-chip" x="-31" y="-5"/><path d="M-2-9v-15c0-20 32-21 32-1v12" fill="none" stroke="#6d577c" stroke-width="9"/><path d="m-11-10 25-12 26 11-24 13Z" fill="url(#tx-copper)" stroke="#ffe1b4"/><path d="m-11-10 27 12v25l-27-12Z" fill="#c3865c"/><path d="m16 2 24-13v25L16 27Z" fill="#9c6548"/><path d="M1 3v7" stroke="#503b43" stroke-width="3"/></g>
+  <use class="tx-socket" href="#tx-base" color="#9d84ad"/><g class="tx-lift"><path d="m-47 9 25-12 19 8-25 12Z" fill="#745d80"/><use href="#tx-chip" x="-31" y="-5"/><path class="tx-shackle" d="M-2-9v-15c0-20 32-21 32-1v12" fill="none" stroke="#6d577c" stroke-width="9"/><path d="m-11-10 25-12 26 11-24 13Z" fill="url(#tx-copper)" stroke="#ffe1b4"/><path d="m-11-10 27 12v25l-27-12Z" fill="#c3865c"/><path d="m16 2 24-13v25L16 27Z" fill="#9c6548"/><path d="M1 3v7" stroke="#503b43" stroke-width="3"/></g>
   <text y="-77" font-size="18" font-weight="600">SQLite writer</text>
   <text y="99" fill="#e0cddd" font-family="monospace" font-size="14">BEGIN IMMEDIATE</text>
 </g>
 <g transform="translate(646 115)" data-unit="2">
-  <use href="#tx-base"/><g class="tx-lift"><use href="#tx-disk" y="-7"/><use href="#tx-disk" y="-18"/><use href="#tx-disk" y="-29"/><path d="m-20 19 11 5 18-9m6 3 10 5 17-9" fill="none" stroke="#624371" stroke-width="4"/></g>
+  <use class="tx-socket" href="#tx-base" color="#9d84ad"/><g class="tx-lift"><use href="#tx-disk" y="-7"/><use href="#tx-disk" y="-18"/><use href="#tx-disk" y="-29"/><path d="m-20 19 11 5 18-9m6 3 10 5 17-9" fill="none" stroke="#624371" stroke-width="4"/></g>
   <text y="-77" font-size="18" font-weight="600">Vault read</text>
   <text y="99" fill="#e0cddd" font-family="monospace" font-size="14">authorize → read → authorize</text>
 </g>
 <g transform="translate(909 115)" data-unit="3">
-  <use href="#tx-base"/><g class="tx-lift"><g transform="matrix(.83 .36 -.8 .42 -6 -23)"><rect x="-41" y="5" width="98" height="60" rx="4" fill="#705882"/><rect x="-41" width="98" height="60" rx="4" fill="#faf1ff" stroke="#8a7496" stroke-width="2"/><path d="M-30 13h42m-42 13h34m-34 13h27" stroke="#aa91b6" stroke-width="3"/><rect x="22" y="8" width="25" height="41" rx="3" fill="#f3af76"/><text data-spent="" x="34" y="37" fill="#4e3648" font-size="29">1</text></g></g>
+  <use class="tx-socket" href="#tx-base" color="#9d84ad"/><g class="tx-lift"><g transform="matrix(.83 .36 -.8 .42 -6 -23)"><rect x="-41" y="5" width="98" height="60" rx="4" fill="#705882"/><rect x="-41" width="98" height="60" rx="4" fill="#faf1ff" stroke="#8a7496" stroke-width="2"/><path d="M-30 13h42m-42 13h34m-34 13h27" stroke="#aa91b6" stroke-width="3"/><rect x="22" y="8" width="25" height="41" rx="3" fill="#f3af76"/><text data-spent="" x="34" y="37" fill="#4e3648" font-size="29">1</text></g></g>
   <text y="-77" font-size="18" font-weight="600">Grant ledger</text>
   <text y="99" fill="#e0cddd" font-family="monospace" font-size="14">UPDATE · COMMIT</text>
 </g>
 <g transform="translate(1172 115)" data-unit="4">
-  <use href="#tx-base"/><g class="tx-lift"><path d="m-46 4 29-14 29 13-29 14Z" fill="#755e80"/><path d="m-31-6 48-22 33 13v27L2 35-31 20Z" fill="#795f84" stroke="#ccb4d8"/><path d="m-31-6 48-22 33 13L2 8Z" fill="url(#tx-copper)"/><path d="M2 8 50-15v27L2 35Z" fill="#594063"/><path d="m11 11 24-11m-24 18 16-7" stroke="#ffca96" stroke-width="3"/></g>
+  <use class="tx-socket" href="#tx-base" color="#9d84ad"/><g class="tx-lift"><path d="m-46 4 29-14 29 13-29 14Z" fill="#755e80"/><path d="m-31-6 48-22 33 13v27L2 35-31 20Z" fill="#795f84" stroke="#ccb4d8"/><path d="m-31-6 48-22 33 13L2 8Z" fill="url(#tx-copper)"/><path d="M2 8 50-15v27L2 35Z" fill="#594063"/><path d="m11 11 24-11m-24 18 16-7" stroke="#ffca96" stroke-width="3"/></g>
   <text y="-77" font-size="18" font-weight="600">Billing API</text>
   <text y="99" fill="#e0cddd" font-family="monospace" font-size="14">POST → paid</text>
 </g>

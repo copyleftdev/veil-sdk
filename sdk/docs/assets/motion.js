@@ -246,7 +246,7 @@ async function animateGatewayTrace(trace) {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = labels[i];
-    button.setAttribute("aria-label", step.querySelector("h3").textContent);
+    button.setAttribute("aria-label", labels[i] + ". " + step.querySelector("h3").textContent);
     button.addEventListener("click", () => scrollStep(i));
     controls.append(button);
     return button;
@@ -277,6 +277,9 @@ async function animateGatewayTrace(trace) {
     });
     if (index === active) return;
     active = index;
+    diagram.classList.toggle("writer-held", index === 1 || index === 2);
+    registers.classList.toggle("grant-spent", index >= 3);
+    units.forEach((unit, i) => unit.classList.toggle("current-unit", i === index));
     steps.forEach((step, i) => { step.hidden = i !== index; });
     buttons.forEach((button, i) => {
       if (i === index) button.setAttribute("aria-current", "step");

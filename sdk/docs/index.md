@@ -24,17 +24,21 @@ An agent can use a private value through a handle. A grant binds that handle to 
 <h2 id="trace-heading">Two callers. One grant.</h2>
 <a href="#compare-runs">Skip trace ↓</a>
 </header>
-<p class="trace-lead">Two gateway processes try the same invoice handle. Scroll to follow the writer lock from left to right.</p>
+<p class="trace-lead">Two gateway processes try the same invoice handle. Scroll to see which one reaches billing.</p>
 <figure class="trace-map">
 <img src="assets/gateway-trace.svg" width="1300" height="244" alt="Two calls reach one SQLite writer. The first checks the grant, reads Vault, commits and reaches billing. The other sees the spent grant.">
 </figure>
-<div class="trace-registers" hidden><span>Process A <strong data-a></strong></span><span>Process B <strong data-b></strong></span><span>spent <strong data-bit></strong></span></div>
+<dl class="trace-registers" hidden>
+<div><dt>Process <b class="marker-a">A</b></dt><dd data-a></dd></div>
+<div><dt>Process <b class="marker-b">B</b></dt><dd data-b></dd></div>
+<div><dt>Grant row</dt><dd><code>spent</code> = <span data-bit></span></dd></div>
+</dl>
 <nav class="trace-controls" aria-label="Execution trace steps" hidden></nav>
 <ol class="trace-steps">
-<li data-a="request" data-b="request"><h3>Two processes present the same handle</h3><p>Both processes call <code>invoice_status</code> for the same tenant and member. Both have a reference to the same grant row. Neither has the account ID or bearer. Follow one possible ordering, with A reaching SQLite first.</p></li>
-<li data-a="owns writer" data-b="waiting"><h3>A takes the writer lock. B waits.</h3><p>A opens the ledger with <code>BEGIN IMMEDIATE</code>. SQLite allows one writer at a time for this database file. B reaches the same instruction and waits. Inside its transaction, A reads the grant and its <code>spent</code> bit, currently zero.</p></li>
-<li data-a="reading Vault" data-b="waiting"><h3>Check on both sides of the Vault read</h3><p>With the writer still held, the gateway calls Rust’s <code>authorize</code> to check the subject, destination, contract digest, and lease. A reads the pinned Vault record, then checks again with the current time. A grant can expire while Vault is answering.</p></li>
-<li data-a="committed" data-b="can acquire"><h3>Commit the bit and release the writer</h3><p>After the second check passes, A runs <code>UPDATE grants SET spent=1</code> for this handle. Leaving the transaction commits the change and releases the writer. B can now read the committed bit. At this instant billing may still have zero receipts.</p></li>
+<li data-a="request" data-b="request"><h3>Two processes present the same handle</h3><p>A and B call <code>invoice_status</code> for the same tenant and member. Their handle points to one grant row. The account ID and bearer stay in Vault. In this run, A reaches SQLite first.</p></li>
+<li data-a="owns writer" data-b="waiting"><h3>A takes the writer lock. B waits.</h3><p>A runs <code>BEGIN IMMEDIATE</code>. SQLite admits one writer at a time for this file, so B waits at the same instruction. A reads the grant row and finds <code>spent = 0</code>.</p></li>
+<li data-a="reading Vault" data-b="waiting"><h3>Check on both sides of the Vault read</h3><p>A holds the writer while Rust’s <code>authorize</code> checks the subject, destination, contract digest, and lease. A reads the pinned Vault record and checks again. The lease could have expired during the read.</p></li>
+<li data-a="committed" data-b="can acquire"><h3>Commit the bit and release the writer</h3><p>A sets <code>spent = 1</code>. Committing makes that bit visible to B and releases the writer. The grant is already spent even if billing has received nothing.</p></li>
 <li data-a="paid" data-b="lease_consumed"><h3>One HTTP request reaches billing</h3><p>A sends the account in the POST body and the bearer in the authorization header. The gateway returns the allowed status <code>paid</code>. B sees <code>lease_consumed</code> before it can read Vault. After commit, B’s refusal and A’s HTTP response can arrive in either order.</p></li>
 </ol>
 </div>

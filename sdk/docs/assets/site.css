@@ -214,11 +214,25 @@ footer{margin-top:3rem;border-top:1px solid var(--rule)}footer .shell{min-height
 .trace-lead { margin:.4rem 0 .8rem; color:var(--muted) }
 .trace-map { background:#302638; border-radius:.45rem .45rem 0 0; overflow:hidden }
 .trace-map :is(svg,img) { width:100%; display:block; height:auto }
-.trace-registers { flex-wrap:wrap; gap:.2rem clamp(.7rem,3vw,3rem); background:#3c3043; color:#e7d7eb; border-top:1px solid #67566e; border-radius:0 0 .45rem .45rem; padding:.45rem 1rem; font: .82rem/1.5 var(--mono) }
-.trace-registers strong { color:#ffcf9f }
-.trace-controls { gap:.4rem; margin:.8rem 0; flex-wrap:wrap }
-.trace-controls button { padding:.32rem .7rem; border:1px solid var(--rule); border-radius:.3rem; color:var(--ink); background:transparent; font:600 .84rem/1.5 var(--sans); cursor:pointer }
-.trace-controls button[aria-current] { background:var(--ink); color:white }
+.trace-registers { display:grid; grid-template-columns:1fr 1fr .8fr; margin:0; background:#3c3043; color:#e7d7eb; border-top:1px solid #67566e; border-radius:0 0 .45rem .45rem }
+.trace-registers > div { padding:.5rem clamp(.55rem,2vw,1.6rem); min-width:0 }
+.trace-registers > div+div { border-left:1px solid #66566c }
+.trace-registers dt { display:flex; align-items:center; gap:.35rem; font-size:.8rem; line-height:1.4; min-height:1.3rem }
+.trace-registers b { display:inline-grid; place-items:center; width:1.15rem; height:1.15rem; border-radius:50%; color:#342a37; font:700 .76rem var(--sans) }
+.marker-a { background:#ffcc95 }
+.marker-b { background:#ecdbf6 }
+.trace-registers dd { margin:.18rem 0 0; color:white; font:500 .86rem/1.45 var(--mono); overflow-wrap:anywhere }
+.trace-registers dd code { background:transparent; padding:0; font:inherit }
+.grant-spent [data-bit] { color:#ffcc95; font-weight:700 }
+.trace-controls { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.35rem; margin:.4rem 0 .75rem }
+.trace-controls button { position:relative; min-height:44px; padding:.35rem .2rem .5rem; border:0; border-bottom:2px solid var(--rule); color:var(--muted); background:transparent; font:600 .9rem/1.4 var(--sans); cursor:pointer }
+.trace-controls button:hover { background:var(--tint); color:var(--ink) }
+.trace-controls button[aria-current] { border-color:var(--copper); color:var(--ink) }
+.is-pinned .current-unit .tx-socket { color:#ffe2b9 }
+.is-pinned .trace-map svg:not(.writer-held) .tx-shackle { transform:translate(-5px,-6px) rotate(-14deg); transform-origin:-2px -9px }
+@media (prefers-reduced-motion:no-preference) {
+  .is-pinned .tx-shackle { transition:transform .24s ease-out }
+}
 .trace-steps { padding-left:1.4rem }
 .trace-steps p { max-width:80ch; margin:.4rem 0 0 }
 .execution-trace.is-pinned { height:calc(var(--trace-height) + 250vh) }
@@ -229,9 +243,9 @@ footer{margin-top:3rem;border-top:1px solid var(--rule)}footer .shell{min-height
 .is-pinned .trace-steps h3 { font:400 clamp(1.5rem,2.5vw,2.25rem)/1.08 var(--display) }
 @media (max-width:52rem) {
   .trace-intro { grid-template-columns:1fr; gap:.8rem; padding:2rem 0 }
-  .trace-registers { font-size:.74rem }
+  .trace-registers { grid-template-columns:1fr 1.25fr .85fr }
   .trace-controls { gap:.25rem }
-  .trace-controls button { padding:.28rem .48rem }
+  .trace-registers dd { font-size:.8rem }
 }
 @media (max-width:52rem) {
   .execution-trace:not(.is-pinned) .trace-map { overflow-x:auto }
