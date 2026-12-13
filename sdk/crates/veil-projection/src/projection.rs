@@ -195,10 +195,6 @@ fn handle_len(s: &str) -> Option<usize> {
     })
 }
 
-fn is_handle(s: &str) -> bool {
-    handle_len(s) == Some(s.len())
-}
-
 /// # Panics
 /// Does not panic: `chars().next()` is only unwrapped while the slice is non-empty.
 #[must_use]
@@ -373,7 +369,7 @@ impl Projection {
         match policy.classify(label_above).sensitivity {
             Some(Sensitivity::Identifier) => {
                 let t = self.tokenize(line);
-                Json::String(if is_handle(&t) {
+                Json::String(if self.registered_handle(&t) {
                     t
                 } else {
                     WITHHELD.to_owned()
@@ -399,7 +395,7 @@ impl Projection {
         match policy.classify(label).sensitivity {
             Some(Sensitivity::Identifier) => {
                 let t = self.tokenize(s);
-                Json::String(if is_handle(&t) {
+                Json::String(if self.registered_handle(&t) {
                     t
                 } else {
                     WITHHELD.to_owned()
@@ -427,6 +423,10 @@ impl Projection {
         } else {
             String::new()
         }
+    }
+
+    fn registered_handle(&self, text: &str) -> bool {
+        self.tokens.iter().any(|(_, handle)| handle == text)
     }
 
     fn tokenize(&self, s: &str) -> String {
@@ -461,7 +461,11 @@ impl Projection {
                 if s != "<secret>" && !(s.chars().count() > 0 && s.chars().all(|c| c == '•')) =>
             {
                 let t = self.tokenize(s);
-                Json::String(if is_handle(&t) { t } else { FILLED.to_owned() })
+                Json::String(if self.registered_handle(&t) {
+                    t
+                } else {
+                    FILLED.to_owned()
+                })
             }
             _ => v.clone(),
         }
@@ -475,7 +479,7 @@ impl Projection {
                 Some(s)
                     if !matches!(s, "<secret>" | "[withheld]")
                         && !s.chars().all(|c| c == '•')
-                        && !self.tokens.iter().any(|(_, handle)| handle == s) =>
+                        && !self.registered_handle(s) =>
                 {
                     Json::String(WITHHELD.into())
                 }

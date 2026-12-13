@@ -55,6 +55,20 @@ pub enum WorkerError<A: core::error::Error, J: core::error::Error> {
     Budget,
 }
 
+/// Position of the failed fill check relative to an external provider read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FillCheckStage {
+    BeforeRead,
+    AfterRead,
+}
+
+/// Bounded diagnostics suitable for counting refusals without recording request data.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FillRefusal {
+    Grant(Denied),
+    MeasurementFailed,
+}
+
 /// How the run ended.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
@@ -189,6 +203,20 @@ impl<A: Adapter, J: Judge> Worker<A, J> {
         &mut self,
         max_steps: u32,
     ) -> Result<Outcome, WorkerError<A::Error, J::Error>> {
+        self.run_with_refusal_observer(max_steps, |_, _| {}).await
+    }
+
+    /// Run the worker and notify the host when a fill measurement or grant check refuses.
+    /// Both callback arguments contain only enum variants. Provider and execution errors
+    /// retain their ordinary error paths; neither is a refusal by a fill check.
+    ///
+    /// # Errors
+    /// Returns the same errors as [`Self::run`].
+    pub async fn run_with_refusal_observer(
+        &mut self,
+        max_steps: u32,
+        mut on_refusal: impl FnMut(FillCheckStage, FillRefusal),
+    ) -> Result<Outcome, WorkerError<A::Error, J::Error>> {
         for _ in 0..max_steps {
             self.clock += 1;
             let state = self.adapter.observe().await.map_err(WorkerError::Adapter)?;
@@ -205,42 +233,19 @@ impl<A: Adapter, J: Judge> Worker<A, J> {
                 Decision::Click { handle } => Action::Click { handle },
                 Decision::Scroll { handle } => Action::Scroll { handle },
                 Decision::Fill { handle, field } => {
-                    let vault_handle =
-                        self.fills
-                            .get(&field)
-                            .cloned()
-                            .ok_or_else(|| WorkerError::Denied {
-                                field: field.clone(),
-                                denied: Denied::UnknownHandle,
-                            })?;
-                    let measurement = self
-                        .adapter
-                        .measure_fill(handle, &field)
-                        .await
-                        .map_err(WorkerError::Adapter)?;
-                    let observation =
-                        Self::observation(&self.subject, self.clock, &vault_handle, &measurement);
+                    let mut check_stage = FillCheckStage::BeforeRead;
                     let value = self
-                        .vault
-                        .release_for_fill(&vault_handle, &observation, || async {
-                            let live = self.adapter.measure_fill(handle, &field).await?;
-                            Ok(Self::observation(
-                                &self.subject,
-                                self.clock,
-                                &vault_handle,
-                                &live,
-                            ))
-                        })
+                        .fill_value(handle, &field, &mut check_stage)
                         .await
-                        .map_err(|e| match e {
-                            ReleaseError::Observation(err) => WorkerError::Adapter(err),
-                            ReleaseError::Provider(err) => WorkerError::Provider(err),
-                            ReleaseError::Denied(denied) => WorkerError::Denied {
-                                field: field.clone(),
-                                denied,
-                            },
-                        })?
-                        .into_plaintext();
+                        .inspect_err(|err| match err {
+                            WorkerError::Denied { denied, .. } => {
+                                on_refusal(check_stage, FillRefusal::Grant(*denied));
+                            }
+                            WorkerError::Adapter(_) => {
+                                on_refusal(check_stage, FillRefusal::MeasurementFailed);
+                            }
+                            _ => {}
+                        })?;
                     Action::Fill { handle, value }
                 }
             };
@@ -250,6 +255,51 @@ impl<A: Adapter, J: Judge> Worker<A, J> {
                 .map_err(WorkerError::Adapter)?;
         }
         Err(WorkerError::Budget)
+    }
+
+    async fn fill_value(
+        &mut self,
+        handle: u32,
+        field: &str,
+        stage: &mut FillCheckStage,
+    ) -> Result<String, WorkerError<A::Error, J::Error>> {
+        let vault_handle = self
+            .fills
+            .get(field)
+            .cloned()
+            .ok_or_else(|| WorkerError::Denied {
+                field: field.to_owned(),
+                denied: Denied::UnknownHandle,
+            })?;
+        let measurement = self
+            .adapter
+            .measure_fill(handle, field)
+            .await
+            .map_err(WorkerError::Adapter)?;
+        let observation = Self::observation(&self.subject, self.clock, &vault_handle, &measurement);
+        let value = self
+            .vault
+            .release_for_fill(&vault_handle, &observation, || async {
+                *stage = FillCheckStage::AfterRead;
+                let live = self.adapter.measure_fill(handle, field).await?;
+                Ok(Self::observation(
+                    &self.subject,
+                    self.clock,
+                    &vault_handle,
+                    &live,
+                ))
+            })
+            .await
+            .map_err(|e| match e {
+                ReleaseError::Observation(err) => WorkerError::Adapter(err),
+                ReleaseError::Provider(err) => WorkerError::Provider(err),
+                ReleaseError::Denied(denied) => WorkerError::Denied {
+                    field: field.to_owned(),
+                    denied,
+                },
+            })?
+            .into_plaintext();
+        Ok(value)
     }
 
     #[must_use]
