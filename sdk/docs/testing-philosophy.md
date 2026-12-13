@@ -25,10 +25,24 @@ VEIL runs the following checks in its own GitHub Actions workflows. The tool ico
   Google’s reusable workflow checks locked dependencies against published advisories on pull requests, on `main`, and weekly.
 - [![zizmor](assets/security/zizmor.svg)](https://github.com/zizmorcore/zizmor-action)<br>
   The zizmor project’s action audits workflow permissions, action references, and the handling of untrusted inputs.
+- [ProVerif](#verify-the-gateway-grant-model)<br>
+  VEIL runs a symbolic model of the MCP gateway to check credential secrecy and single-use grant dispatch.
 - [<span class="audit-symbol provenance" aria-hidden="true"></span>Artifact attestations](sdk-releases.md#verify-release-provenance)<br>
   Starting with v0.1.3, VEIL uses GitHub artifact attestations to verify the SDK archive and provider replay report against the release tag, commit, and signing workflow.
 
 </div>
+
+### Verify the gateway grant model
+
+Can two calls with the same handle both reach billing? In the model, any number of callers can submit concurrent requests, learn public handles, and vary the subject and contract presented for comparison. For each dispatch, ProVerif checks that a distinct grant was issued earlier for that handle, subject, and contract. It also checks that the public caller cannot learn the private account or bearer, even when the fixture echoes one in its reply. A fourth query requires a witness for a successful lookup so that a gateway which refuses every call fails the check. [Gateway grant model](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/models/gateway-grant.pv)
+
+The model represents the SQLite commit with a private channel that accepts one dispatch per grant. It assumes a trusted launcher, gateway, secret store and billing service, a private transport to billing, and an allowlisted public status. It abstracts the contract digest as an identifier and omits clocks, token validation, crash recovery, and HTTP details. The protocol gym exercises the SQLite and transport implementation. The authentication gym observes what billing accepts during revocation and issuer outages. [Protocol gym](run-the-protocol-gym.md) · [Authentication gym](authentication-gym.md#read-a-verified-run)
+
+With ProVerif 2.05 on your path, run the following from the repository root. The first three verdicts must be true. The last reads `not event(completed) is false` because the verifier found a successful lookup. Missing, unexpected, and inconclusive results fail the check. The **ProVerif gateway grant model** job runs in **Security audits** on pull requests, pushes to main, scheduled runs, and manual runs. CI builds the upstream source using the SHA-256 published in opam. [ProVerif project](https://bblanche.gitlabpages.inria.fr/proverif/) · [Version and source checksum](https://opam.ocaml.org/packages/proverif/proverif.2.05/)
+
+```sh
+python3 sdk/scripts/check_proverif.py
+```
 
 ### Live workflow results
 
