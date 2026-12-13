@@ -130,7 +130,7 @@ For an HTTP lookup, the [MCP gateway](mcp-gateway.md) lets an agent call a tool 
 
 | Workflow | How to use VEIL |
 | --- | --- |
-| Look up a shipment | Bind a grant to the shipping endpoint, the private customer field, and the allowed result `shipped`. [Inspect the second tool contract](mcp-gateway.md#run-the-demonstration) |
+| Look up a shipment | Bind a grant to the shipping endpoint, the private customer field, and the allowed result `shipped`. [Inspect the shipment contract](https://github.com/copyleftdev/veil-sdk/blob/35adcd3c59fe85411ed18f43f8c3a4a01747bb43/sdk/scripts/protocol_gym/scenarios.py#L100-L101) |
 | Look up a support case | Register the case reference and approve the search form. Check that the adapter received the reference and the judge never saw it. [Run the case lookup](quickstart.md#try-one-fill-locally) |
 | Read dispatch notes | Withhold a private lot number wherever it appears in the projected request. Check that a similar public product code stays readable. [Define a value pattern](sensitivity-policy.md#choose-how-to-recognize-a-value) |
 | Work with research records | Mark the participant alias field as sensitive. Inspect the judge’s instructions for copies of its value. [Test a field rule](sensitivity-policy.md#verify-a-custom-rule-with-the-python-binding) |
