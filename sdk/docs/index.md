@@ -3,16 +3,51 @@ search_title: "VEIL SDK | Keep vault secrets out of LLM prompts"
 description: "Let an agent use a vault secret through a handle and a scoped grant. Follow an MCP invoice lookup, shipment lookup, or browser fill from request to delivery."
 ---
 
-<section class="hero" markdown="1">
-<div class="intro" markdown="1">
+<section class="trace-intro" markdown="1">
+<div markdown="1">
 
 # Keep vault secrets out of LLM prompts.
 
-Give an agent a handle to a secret. A grant names who can use it, for which operation, and where the value may go. VEIL checks that grant before trusted code delivers the value to the approved destination.
+</div>
+<div markdown="1">
 
-The same Rust grant checks protect an MCP tool calling an HTTP service and a worker filling a browser field. Choose a run to follow the handle, the check, and the delivery.
+An agent can use a private value through a handle. A grant binds that handle to a subject, operation, and destination. The Rust grant checks serve both HTTP tool calls and browser fills.
 
-[Explore the architecture](architecture.md) [Run the MCP gateway](mcp-gateway.md) [Try a browser fill](quickstart.md)
+[Explore the architecture](architecture.md) · [Try a local run](quickstart.md)
+
+</div>
+</section>
+
+<section class="execution-trace" id="gateway-execution" aria-labelledby="trace-heading">
+<div class="trace-stage">
+<header class="trace-header">
+<h2 id="trace-heading">Two callers. One grant.</h2>
+<a href="#compare-runs">Skip trace ↓</a>
+</header>
+<p class="trace-lead">Two gateway processes try the same invoice handle. Scroll to follow the writer lock from left to right.</p>
+<figure class="trace-map">
+<img src="assets/gateway-trace.svg" width="1300" height="244" alt="Two calls reach one SQLite writer. The first checks the grant, reads Vault, commits and reaches billing. The other sees the spent grant.">
+</figure>
+<div class="trace-registers" hidden><span>Process A <strong data-a></strong></span><span>Process B <strong data-b></strong></span><span>spent <strong data-bit></strong></span></div>
+<nav class="trace-controls" aria-label="Execution trace steps" hidden></nav>
+<ol class="trace-steps">
+<li data-a="request" data-b="request"><h3>Two processes present the same handle</h3><p>Both processes call <code>invoice_status</code> for the same tenant and member. Both have a reference to the same grant row. Neither has the account ID or bearer. Follow one possible ordering, with A reaching SQLite first.</p></li>
+<li data-a="owns writer" data-b="waiting"><h3>A takes the writer lock. B waits.</h3><p>A opens the ledger with <code>BEGIN IMMEDIATE</code>. SQLite allows one writer at a time for this database file. B reaches the same instruction and waits. Inside its transaction, A reads the grant and its <code>spent</code> bit, currently zero.</p></li>
+<li data-a="reading Vault" data-b="waiting"><h3>Check on both sides of the Vault read</h3><p>With the writer still held, the gateway calls Rust’s <code>authorize</code> to check the subject, destination, contract digest, and lease. A reads the pinned Vault record, then checks again with the current time. A grant can expire while Vault is answering.</p></li>
+<li data-a="committed" data-b="can acquire"><h3>Commit the bit and release the writer</h3><p>After the second check passes, A runs <code>UPDATE grants SET spent=1</code> for this handle. Leaving the transaction commits the change and releases the writer. B can now read the committed bit. At this instant billing may still have zero receipts.</p></li>
+<li data-a="paid" data-b="lease_consumed"><h3>One HTTP request reaches billing</h3><p>A sends the account in the POST body and the bearer in the authorization header. The gateway returns the allowed status <code>paid</code>. B sees <code>lease_consumed</code> before it can read Vault. After commit, B’s refusal and A’s HTTP response can arrive in either order.</p></li>
+</ol>
+</div>
+</section>
+
+<section class="hero" id="compare-runs" markdown="1">
+<div class="intro" markdown="1">
+
+## Compare protected operations
+
+The invoice and shipment tools use the gateway transaction above with different HTTP contracts. The browser worker checks the measured form before it fills an approved field. Follow each run to see what reaches the destination.
+
+[Run the MCP gateway](mcp-gateway.md) [Try a browser fill](quickstart.md)
 
 </div>
 <figure class="plate" markdown="1">

@@ -200,3 +200,40 @@ footer{margin-top:3rem;border-top:1px solid var(--rule)}footer .shell{min-height
   .audit-tools ul{grid-template-columns:1fr}
   .audit-tools li+li{border-top:1px solid var(--rule)}
 }
+
+/* Vertical reading drives a horizontal camera across the gateway transaction. */
+.trace-intro { display:grid; grid-template-columns:1fr 1fr; gap:clamp(2rem,7vw,7rem); align-items:center; padding:clamp(2.5rem,5vw,5rem) 0 }
+.trace-intro h1 { font-size:clamp(3.1rem,6vw,6rem) }
+.trace-intro p { max-width:53ch; color:var(--muted) }
+.trace-intro p+p { margin-top:.85rem }
+.trace-stage { padding:1rem 0; background:var(--paper) }
+.trace-header,.trace-registers,.trace-controls { display:flex; align-items:center }
+.trace-header { justify-content:space-between; gap:1rem; border-top:1px solid var(--rule); padding-top:.8rem }
+.trace-header h2 { font-size:clamp(2.05rem,4vw,3.6rem) }
+.trace-header a { white-space:nowrap; font-size:.85rem }
+.trace-lead { margin:.4rem 0 .8rem; color:var(--muted) }
+.trace-map { background:#302638; border-radius:.45rem .45rem 0 0; overflow:hidden }
+.trace-map :is(svg,img) { width:100%; display:block; height:auto }
+.trace-registers { flex-wrap:wrap; gap:.2rem clamp(.7rem,3vw,3rem); background:#3c3043; color:#e7d7eb; border-top:1px solid #67566e; border-radius:0 0 .45rem .45rem; padding:.45rem 1rem; font: .82rem/1.5 var(--mono) }
+.trace-registers strong { color:#ffcf9f }
+.trace-controls { gap:.4rem; margin:.8rem 0; flex-wrap:wrap }
+.trace-controls button { padding:.32rem .7rem; border:1px solid var(--rule); border-radius:.3rem; color:var(--ink); background:transparent; font:600 .84rem/1.5 var(--sans); cursor:pointer }
+.trace-controls button[aria-current] { background:var(--ink); color:white }
+.trace-steps { padding-left:1.4rem }
+.trace-steps p { max-width:80ch; margin:.4rem 0 0 }
+.execution-trace.is-pinned { height:calc(var(--trace-height) + 250vh) }
+.is-pinned .trace-stage { position:sticky; top:0 }
+.is-pinned .trace-map svg { height:clamp(150px,29vh,285px) }
+.is-pinned .trace-steps { list-style:none; padding:0; margin:0 }
+.is-pinned .trace-steps li { margin:0 }
+.is-pinned .trace-steps h3 { font:400 clamp(1.5rem,2.5vw,2.25rem)/1.08 var(--display) }
+@media (max-width:52rem) {
+  .trace-intro { grid-template-columns:1fr; gap:.8rem; padding:2rem 0 }
+  .trace-registers { font-size:.74rem }
+  .trace-controls { gap:.25rem }
+  .trace-controls button { padding:.28rem .48rem }
+}
+@media (max-width:52rem) {
+  .execution-trace:not(.is-pinned) .trace-map { overflow-x:auto }
+  .execution-trace:not(.is-pinned) .trace-map :is(svg,img) { min-width:58rem }
+}
