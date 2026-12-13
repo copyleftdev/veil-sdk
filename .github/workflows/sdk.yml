@@ -101,6 +101,33 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
+  review:
+    name: Boundary review harness
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - name: Install the Chromium build used for paired runs
+        run: |
+          uv run --isolated --with playwright==1.65.3 playwright install --no-shell chromium
+          uv run --isolated --with playwright==1.65.3 python - <<'PYTHON' >> "$GITHUB_ENV"
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as browser:
+              print(f"VEIL_CHROME={browser.chromium.executable_path}")
+          PYTHON
+      - name: Compare browser transcripts and gateway restart effects
+        run: uv run --locked --script sdk/scripts/review_gym.py > "$RUNNER_TEMP/boundary-review.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: boundary-review
+          path: ${{ runner.temp }}/boundary-review.json
+          if-no-files-found: error
+          overwrite: true
+
   auth:
     name: Authentication lifecycle contracts
     runs-on: ubuntu-24.04
@@ -135,7 +162,7 @@ jobs:
   attest:
     name: Attest tagged SDK and replay evidence
     if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
-    needs: [sdk, gym, protocol, auth, docs]
+    needs: [sdk, gym, protocol, auth, review, docs]
     runs-on: ubuntu-24.04
     permissions:
       contents: read

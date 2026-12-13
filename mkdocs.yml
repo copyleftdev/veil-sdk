@@ -24,6 +24,7 @@ nav:
   - Run the provider gym: run-the-provider-gym.md
   - Use the MCP gateway: mcp-gateway.md
   - Authentication chaos gym: authentication-gym.md
+  - Run the boundary review harness: boundary-review.md
   - Run the protocol gym: run-the-protocol-gym.md
   - Provider replay evidence: replay-evidence.md
   - Write and review a guide: writing-guide.md
