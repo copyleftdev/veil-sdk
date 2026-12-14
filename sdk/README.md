@@ -100,6 +100,7 @@ It then plants one regression at a time. Each seed must fail its designated brow
 | Save an empty request log during navigation | The same-origin case loses its verified POST |
 | Drop the return URL from an unprovable reading | The cross-origin case ends on the landing page |
 | Drop the acknowledgment before execution | The receiver records zero writes where the retry case requires exactly one |
+| Block a public request while the egress gate is armed | The second receiver loses its expected public control POST |
 | Restore the form defaults | The in-page case loses the edited field value |
 | Forward an extra element metadata field | The judge receives a different request |
 | Suppress an approved public reference | The judge cannot complete the reference task |

@@ -166,9 +166,9 @@ impl<C: Cdp> CdpAdapter<C> {
             .map_err(CdpError::Transport)
     }
 
-    /// Arm the egress gate: a marked value (`mark`) leaving for any origin not in `allow` is blocked
-    /// and recorded. This enforces the grant at the real network boundary, so a dynamically-measured
-    /// sink cannot be gamed between measurement and submit.
+    /// Arm the current document's page instrumentation. A wrapped request containing the literal
+    /// `mark` is blocked and recorded when its destination origin is absent from `allow`.
+    /// Callers supply the policy. Browser-wide network isolation requires a separate control.
     ///
     /// # Errors
     /// Transport failure.
