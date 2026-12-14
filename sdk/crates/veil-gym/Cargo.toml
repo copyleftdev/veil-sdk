@@ -8,6 +8,7 @@ license.workspace = true
 publish = false
 
 [features]
+onepassword-connect = ["browser", "veil-vault/onepassword-connect"]
 browser = ["dep:veil-adapter-cdp", "tokio/net", "tokio/io-util"]
 providers = ["browser", "veil-vault/provider-cli"]
 
