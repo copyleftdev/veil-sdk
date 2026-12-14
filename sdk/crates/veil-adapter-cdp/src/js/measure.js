@@ -16,7 +16,13 @@
   const base = baseEl ? new URL(baseEl.getAttribute("href"), location.href).href : location.href;
   const action = new URL(rawAction, base);
   const intercepted = !!(window.__veilListeners && window.__veilListeners.submit);
-  const struct = [...document.querySelectorAll("input,button,select")].map((e) => (e.name || "") + ":" + (e.type || "") + ":" + ((e.form && e.form.getAttribute("action")) || "")).join("|") + "|base=" + base;
+  const baseRoute = new URL(base);
+  baseRoute.search = "";
+  baseRoute.hash = "";
+  action.hash = ""; // Fragments are not part of the HTTP submission destination.
+  const controls = [...document.querySelectorAll("input,button,select,textarea")];
+  const struct = JSON.stringify([baseRoute.href, action.href, method, controls.indexOf(el),
+    controls.map(e => [e.name, e.type, e.form?.getAttribute("action") ?? null])]);
   return {
     found: true,
     page_url: location.href,

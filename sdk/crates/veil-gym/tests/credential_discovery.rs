@@ -187,3 +187,78 @@ fn application_formats_and_credential_rules_run_together() {
     );
     assert!(projection.with_sensitive_patterns(["["]).is_err());
 }
+
+#[test]
+fn select_requests_keep_only_bound_choices_and_typed_state() {
+    let request = json!({
+        "state":{"elements":[
+            {"index":2,"role":"combobox","operations":["SELECT","OTHER"],"value":"sample-private",
+             "selected":false,"focused":true,"form_state":{"required":true,"valid":false,"value_missing":true,"message":"opaque"}},
+            {"index":3,"role":"checkbox","checked":"mixed","selected":"mixed","focused":1,
+             "form_state":{"valid":"true","required":{},"value_missing":1}},
+            {"index":4,"checked":false},{"index":5,"checked":"false"}],
+            "recent_actions":[{"operation":"SELECT"}]},
+        "questions":{"operation":{"criteria":{"SELECT":"Choose","OTHER":"opaque"},"instructions":{"operation":"SELECT"}},
+            "select_target":{"criteria":{"2":{"element":"[2] Zone","current_value":"sample-private"},"999":{"element":"opaque"}}}}
+    });
+    let result = project(request, vec![]);
+    let controls = &result["state"]["elements"];
+    assert_eq!(
+        controls[0],
+        json!({"index":2,"role":"combobox","operations":["SELECT"],"value":"[withheld]",
+        "selected":false,"focused":true,"form_state":{"required":true,"valid":false,"value_missing":true}})
+    );
+    assert_eq!(
+        controls[1],
+        json!({"index":3,"role":"checkbox","checked":"mixed","form_state":{}})
+    );
+    assert_eq!(controls[2]["checked"], false);
+    assert!(controls[3].get("checked").is_none());
+    assert_eq!(
+        result["questions"]["select_target"]["criteria"]["2"]["current_value"],
+        "[withheld]"
+    );
+    assert_eq!(
+        result["questions"]["operation"],
+        json!({"criteria":{"SELECT":"Choose"},"instructions":{"operation":"SELECT"}})
+    );
+    assert_eq!(result["state"]["recent_actions"][0]["operation"], "SELECT");
+    assert!(!result.to_string().contains("opaque"));
+    assert!(!result.to_string().contains("sample-private"));
+}
+
+#[test]
+fn default_choice_marker_preserves_structure_while_private_values_stay_withheld() {
+    for role in ["checkbox", "radio"] {
+        let request = serde_json::from_value(json!({
+            "state":{"elements":[
+                {"index":1,"role":role,"label":"Password","value":"on"},
+                {"index":2,"role":role,"label":"Password","value":"custom-choice"},
+                {"index":3,"role":"password","value":"fixture-private"}]},
+            "questions":{"operation":{"instructions":{"goal":"Continue on confirmation with custom-choice and fixture-private"}},
+                "click_target":{"criteria":{"1":{"current_value":"on"}}}}
+        })).unwrap();
+        for policy in [
+            None,
+            Some(veil_policy::Policy::parse(r#""Password" sensitive"#).unwrap()),
+        ] {
+            let projection = Projection::with_tokens(
+                "forms",
+                vec![],
+                policy,
+                false,
+                Vocabulary::default().into(),
+            );
+            let result = serde_json::to_value(projection.project(&request)).unwrap();
+            assert_eq!(
+                result["questions"]["operation"]["instructions"]["goal"],
+                "Continue on confirmation with [withheld] and [withheld]"
+            );
+            assert!(
+                result["questions"]["click_target"]["criteria"]
+                    .get("1")
+                    .is_some()
+            );
+        }
+    }
+}

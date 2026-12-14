@@ -21,18 +21,10 @@
     const s = getComputedStyle(el);
     return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none";
   };
-  const name = (el) => {
-    const aria = el.getAttribute("aria-label");
-    if (aria) return aria.trim();
-    if (el.labels && el.labels[0]) return el.labels[0].textContent.trim();
-    if (el.tagName === "BUTTON" || el.type === "submit" || el.type === "button") return (el.textContent || el.value || "").trim();
-    if (el.tagName === "A") return el.textContent.trim();
-    const ph = el.getAttribute("placeholder");
-    return (ph || "").trim();
-  };
   const role = (el) => {
     if (el.tagName === "A") return "link";
     if (el.tagName === "BUTTON" || ["submit", "button"].includes(el.type)) return "button";
+    if (el.type === "checkbox" || el.type === "radio") return el.type;
     if (el.type === "password") return "password";
     if (el.tagName === "SELECT") return "combobox";
     return "textbox";
@@ -46,7 +38,11 @@
     let value = null;
     if (r === "password") value = el.value ? "•••••" : null;
     else if (editable(el) && "value" in el) value = el.value || null;
-    elements.push({ index: handle(el), label: name(el), role: r, operations: ops, value });
+    const item = { index: handle(el), label: controlName(el), role: r, operations: ops, value,
+      focused: document.activeElement === el };
+    if (r === "radio" || r === "checkbox") item.checked = el.indeterminate ? "mixed" : el.checked;
+    if (el.validity) item.form_state = {required: !!el.required, valid: el.validity.valid, value_missing: el.validity.valueMissing};
+    elements.push(item);
   }
   const text = (document.body?.innerText || "").slice(0, 8000);
   return { documentId: cache.documentId, elements, page: { text, title: document.title, url: location.href }, recent_actions: [] };

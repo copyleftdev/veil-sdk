@@ -1,6 +1,6 @@
 //! Discover credential values from explicit context before shaping can alter their bytes.
 //! Scope each discovery to one projection, including echoes elsewhere in that request.
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
 use aho_corasick::{AhoCorasick, MatchKind};
@@ -90,6 +90,15 @@ fn discover_text(text: &str, values: &mut BTreeSet<String>, patterns: &[Regex]) 
     }
 }
 
+// HTML checkable controls use "on" as the default submission value. A sensitive
+// label alone does not turn this UI sentinel into a request-wide secret.
+fn is_checkable(element: &Json) -> bool {
+    matches!(
+        element.get("role").and_then(Json::as_str),
+        Some("radio" | "checkbox")
+    )
+}
+
 fn discover(node: &Json, values: &mut BTreeSet<String>, patterns: &[Regex]) {
     match node {
         Json::String(text) => discover_text(text, values, patterns),
@@ -119,8 +128,12 @@ fn discover(node: &Json, values: &mut BTreeSet<String>, patterns: &[Regex]) {
                         | (Some("EC" | "OKP"), "d")
                         | (Some("RSA"), "d" | "p" | "q" | "dp" | "dq" | "qi")
                 );
-                if (private_member || secret_label(key) || (field_is_secret && key == "value"))
-                    && let Some(value) = item.as_str()
+                if let Some(value) = item.as_str()
+                    && (private_member
+                        || secret_label(key)
+                        || (field_is_secret
+                            && key == "value"
+                            && !(value == "on" && is_checkable(node))))
                 {
                     record(values, value);
                 }
@@ -159,18 +172,25 @@ fn discover_fields(
     let Some(Json::Array(elements)) = state.get("elements") else {
         return;
     };
-    let mut private_indices = BTreeSet::new();
+    let mut checkable_by_private_index = BTreeMap::new();
     for element in elements {
         if element
             .get("label")
             .and_then(Json::as_str)
             .is_some_and(sensitive)
         {
-            if let Some(value) = element.get("value").and_then(Json::as_str) {
+            if let Some(value) = element.get("value").and_then(Json::as_str)
+                && !(value == "on" && is_checkable(element))
+            {
                 record(values, value);
             }
             if let Some(Json::Number(index)) = element.get("index") {
-                private_indices.insert(index.to_string());
+                // A repeated index with conflicting roles cannot establish a choice marker.
+                let checkable = is_checkable(element);
+                checkable_by_private_index
+                    .entry(index.to_string())
+                    .and_modify(|all_checkable| *all_checkable &= checkable)
+                    .or_insert(checkable);
             }
         }
     }
@@ -178,8 +198,9 @@ fn discover_fields(
         for (_, question) in questions {
             if let Some(Json::Object(criteria)) = question.get("criteria") {
                 for (index, criterion) in criteria {
-                    if private_indices.contains(index)
+                    if let Some(&checkable) = checkable_by_private_index.get(index)
                         && let Some(value) = criterion.get("current_value").and_then(Json::as_str)
+                        && !(value == "on" && checkable)
                     {
                         record(values, value);
                     }

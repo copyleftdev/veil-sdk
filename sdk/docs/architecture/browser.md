@@ -11,9 +11,13 @@ A fill crosses the browser boundary twice. First the worker asks where the value
 
 `CdpAdapter::attach` installs instrumentation for new documents. `observe` evaluates the observation script and deserializes its result into ordered JSON. The script assigns an element a numeric index and keeps a page-local association between that index and the DOM node. Reobserving a connected element can reuse its index. For password inputs, the observation reports whether the field contains a value.
 
+Observation and lookup share one naming function for native fields. It reads ordered `aria-labelledby` references, then `aria-label`, then native labels. When a label contains another select, its selected option supplies the text. Lookup also accepts the field’s HTML name or placeholder. If two fields match, the adapter refuses the lookup.
+
 ## Measure the effective destination
 
 `measure_sink(field)` looks up the named control and reads its owning form. The selected submit control can override the form’s method and action. The script resolves the effective URL against the document base and records page origin, field origin, method, action origin, and a structural page digest. A missing field yields `FieldNotFound`. A present field whose destination cannot be established can yield a measurement with `sink_verified = false`. These reach different branches in the worker. [Grant decisions](grant.md)
+
+A saved Chromium approval stores a SHA-256 fingerprint of the form structure. The page’s incidental query string and fragment can change between sessions when the effective submission URL stays the same. The fingerprint binds the submission URL, including routing parameters, the method, the target position, and the ordered controls. A form that posts back to the current URL can therefore require fresh approval when its query changes. Re-enroll approvals created with the previous Chromium digest format.
 
 For a worker fill, `measure_fill(handle, field)` also verifies that the named field is the connected DOM node at the selected handle in the observed document. The worker uses this operation on both sides of an external provider read. A replacement field or a document change ends the attempt even if the form still has the approved structure. Custom adapters with replaceable targets should implement this method. The trait default calls their existing `measure_sink` implementation.
 
@@ -51,7 +55,7 @@ From `sdk/`, run `cargo test --locked -p veil-adapter-cdp --test adapter`. The m
 
 </details>
 
-<details id="control-observation" class="source-file" data-symbols="const handle|const name|const elements" markdown="1">
+<details id="control-observation" class="source-file" data-symbols="const handle|const role|const elements" markdown="1">
 <summary>Control observation · <code>observe.js</code></summary>
 
 [Open sdk/crates/veil-adapter-cdp/src/js/observe.js on GitHub](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/crates/veil-adapter-cdp/src/js/observe.js)
