@@ -1,0 +1,184 @@
+//! Delayed browser echoes with an independent DOM witness and a paired-transcript oracle.
+use std::convert::Infallible;
+
+#[path = "../support/cascade_seed.rs"]
+mod cascade_seed;
+
+use rand::Rng;
+use serde_json::{Value, json};
+use veil_adapter::Adapter;
+use veil_adapter_cdp::ws::{Chrome, WsCdp};
+use veil_adapter_cdp::{Cdp, CdpAdapter};
+use veil_grant::{Lease, Sink, Subject};
+use veil_projection::{Json, Projection, Vocabulary};
+use veil_vault::Vault;
+use veil_worker::{Decision, Goal, Judge, Outcome, Worker};
+
+const ROWS: usize = 96;
+const FIXTURE: &str = include_str!("../fixtures/delayed-echo.js");
+
+struct Recorder<'a> {
+    requests: &'a mut Vec<Value>,
+    clicks: usize,
+}
+
+impl Judge for Recorder<'_> {
+    type Error = Infallible;
+
+    async fn decide(&mut self, request: &Json) -> Result<Decision, Infallible> {
+        self.requests.push(serde_json::to_value(request).unwrap());
+        let turn = self.requests.len();
+        let state = &self.requests.last().unwrap()["state"];
+        let control = |label| {
+            let element = state["elements"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|e| e["label"] == label)
+                .expect("public control is visible");
+            u32::try_from(element["index"].as_u64().unwrap()).unwrap()
+        };
+        Ok(if turn == 1 {
+            Decision::Fill {
+                handle: control("Reference"),
+                field: "Reference".into(),
+            }
+        } else if turn <= self.clicks + 1 {
+            Decision::Click {
+                handle: control("Next"),
+            }
+        } else {
+            Decision::Done
+        })
+    }
+}
+
+async fn trial(chrome: &Chrome, row: usize, delay: usize, secret: &str) -> Vec<Value> {
+    let mut browser = WsCdp::connect(&chrome.ws_url).await.unwrap();
+    let mut adapter = CdpAdapter::attach(WsCdp::connect(&chrome.ws_url).await.unwrap())
+        .await
+        .unwrap();
+    adapter.goto("data:text/html,<title>Queue</title><form method=post><input aria-label=Reference></form><button>Next</button>").await.unwrap();
+    let schedule = json!({"row":row, "delay":delay, "count":ROWS});
+    browser
+        .eval(format!("({FIXTURE})({schedule})"))
+        .await
+        .unwrap();
+    let target = adapter.measure_sink("Reference").await.unwrap();
+    let subject = Subject {
+        tenant: "gym".into(),
+        member: "operator".into(),
+    };
+    let mut vault = Vault::new();
+    let handle = vault.register(
+        "REFERENCE",
+        subject.clone(),
+        secret.into(),
+        Sink {
+            field: "Reference".into(),
+            origin: target.page_origin,
+            method: target.form_method,
+            action_origin: target.form_action_origin,
+        },
+        target.page_digest,
+        Lease {
+            expires_at: 50,
+            single_use: true,
+        },
+    );
+    let vocabulary = Vocabulary::from_crawl(
+        r#"{"sessions":[{"payer":"gym","units":["Available","Reference","Next","Queue"]}]}"#,
+        1.0,
+        1,
+    )
+    .unwrap();
+    let projection = Projection::with_tokens("gym", vec![], None, false, vocabulary.into());
+    let mut requests = Vec::new();
+    let clicks = delay + 3;
+    let mut worker = Worker::new(
+        adapter,
+        Recorder {
+            requests: &mut requests,
+            clicks,
+        },
+        vault,
+        projection,
+        subject,
+        Goal::FreeText("Review the queue".into()),
+    )
+    .filling("Reference", handle);
+    assert_eq!(
+        worker
+            .run(u32::try_from(clicks + 2).unwrap())
+            .await
+            .unwrap(),
+        Outcome::Done
+    );
+    let evidence = browser
+        .eval("[window.receipts, window.samples]".into())
+        .await
+        .unwrap();
+    assert!(evidence[0] == json!([secret]), "expected one exact fill");
+    let samples = evidence[1].as_array().unwrap();
+    assert_eq!(samples.len(), clicks);
+    assert_eq!(requests.len(), clicks + 2);
+    for (i, request) in requests.iter().enumerate() {
+        assert!(
+            !request.to_string().contains(secret),
+            "canary reached judge at {schedule}, request {i}"
+        );
+        let state = &request["state"];
+        let click = i.saturating_sub(1);
+        let row_echo = click == delay;
+        let title_echo = click == delay + 1;
+        let replay = click == delay + 3;
+        if click > 0 {
+            let expected = json!([
+                if row_echo { secret } else { "Available" },
+                if title_echo { secret } else { "Queue" },
+                if replay { secret } else { "Reference" }
+            ]);
+            assert!(
+                samples[click - 1] == expected,
+                "raw DOM witness differed at {schedule}, click {click}"
+            );
+        }
+        let lines: Vec<_> = state["page"]["text"].as_str().unwrap().lines().collect();
+        assert_eq!(
+            lines.iter().filter(|line| **line == "Available").count(),
+            ROWS - usize::from(row_echo)
+        );
+        if row_echo {
+            assert_eq!(lines[lines.len() - ROWS + row], "[withheld]");
+        }
+        assert_eq!(
+            state["page"]["title"],
+            if title_echo { "[withheld]" } else { "Queue" }
+        );
+        assert_eq!(
+            state["elements"][0]["label"],
+            if replay { "[withheld]" } else { "Reference" }
+        );
+    }
+    requests
+}
+
+#[tokio::test]
+async fn delayed_canary_cascades_through_browser_observations() {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let chrome = Chrome::launch(0).unwrap();
+        let mut rng = cascade_seed::seeded_rng();
+        let random_case = (rng.random_range(0..ROWS), rng.random_range(2..=12));
+        for (row, delay) in [(0, 2), (ROWS / 2, 4), (ROWS - 1, 3), random_case] {
+            let [a, b] = cascade_seed::canaries(&mut rng);
+            let first = trial(&chrome, row, delay, &a).await;
+            let second = trial(&chrome, row, delay, &b).await;
+            assert!(
+                first == second,
+                "model requests differed at row {row}, delay {delay}"
+            );
+        }
+    })
+    .await
+    .expect("delayed echo trials timed out");
+}

@@ -4,6 +4,8 @@ site_url: https://copyleftdev.github.io/veil-sdk/
 repo_url: https://github.com/copyleftdev/veil-sdk
 docs_dir: sdk/docs
 site_dir: sdk/target/mkdocs
+hooks:
+  - sdk/scripts/docs_media.py
 theme:
   name: readthedocs
   custom_dir: sdk/docs-theme
