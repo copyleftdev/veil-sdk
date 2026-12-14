@@ -97,3 +97,21 @@ The provider gym creates disposable secrets to check version selection. Two othe
 cargo test --locked --manifest-path sdk/Cargo.toml -p veil-gym
 cargo test --locked --manifest-path sdk/Cargo.toml -p veil-gym --test crypto_vectors
 ```
+
+## Exercise 1Password Connect
+
+With Docker, Chromium, Rust and uv installed, run from the repository root. Each PR runs the same simulator in the browser and provider job.
+
+```sh
+VEIL_CHROME=/path/to/chrome uv run --locked --python 3.13 sdk/scripts/onepassword_gym.py
+```
+
+The gym validates its synthetic item against the checksum-pinned 1Password Connect OpenAPI schema. Two fields share a label and hold different private values. A wrong-subject grant produces zero reads. An approved grant reads once, and an independent Chromium connection checks the exact value written to the portal, its echo on the review page, and the final confirmation. The gym repeats the walk after rotation and compares all five model requests. Fault cases exercise missing and ambiguous fields, malformed values, mismatched item and vault identities, access denial, an unavailable server and a timeout. [Pinned vendor schema](https://github.com/1Password/connect/blob/420a61d55b8744b3732afa65f340ab5629526190/docs/openapi/spec.yaml)
+
+### Verify account synchronization
+
+For an account-backed run, create a dedicated test vault, a read-only Connect token, and a separate service account that can create, edit, and delete test items in that vault. Set `VEIL_OP_TEST_VAULT` to its ID, `VEIL_OP_CREDENTIALS_FILE` to the Connect credentials file, and supply `OP_CONNECT_TOKEN` and `OP_SERVICE_ACCOUNT_TOKEN` through your secret manager. Add `--live` to the command above. [1Password setup](https://www.1password.dev/connect/get-started)
+
+The live gym starts the official API and sync containers with a temporary shared volume. It creates one synthetic login upstream, waits for Connect to serve it, rotates its password, and compares the two browser walks. It reports the observed synchronization time, deletes the item it created, and removes the containers, network and volume. Only a successful account-backed run verifies this path against 1Password.
+
+To run it in GitHub Actions, configure a protected environment named `onepassword-gym` with the vault ID as variable `VEIL_OP_TEST_VAULT` and secrets `VEIL_OP_CREDENTIALS_JSON`, `OP_CONNECT_TOKEN`, and `OP_SERVICE_ACCOUNT_TOKEN`. Select **Live 1Password Connect gym** on `main` and run it manually.

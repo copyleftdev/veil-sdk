@@ -8,6 +8,7 @@ license.workspace = true
 publish = false
 
 [features]
+onepassword-connect = ["veil-vault/onepassword-connect"]
 cloudflare-workers = ["veil-vault/cloudflare-workers"]
 provider-cli = ["veil-vault/provider-cli"]
 

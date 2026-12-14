@@ -8,6 +8,7 @@ license.workspace = true
 publish = false
 
 [features]
+onepassword-connect = ["dep:reqwest", "dep:serde", "dep:serde_json", "serde_json/raw_value"]
 provider-cli = ["dep:tokio", "dep:serde_json", "dep:base64"]
 cloudflare-workers = ["getrandom/js", "dep:js-sys", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:send_wrapper"]
 
@@ -18,6 +19,10 @@ serde_json = { workspace = true, optional = true }
 veil-grant = { path = "../veil-grant" }
 getrandom = "0.2"
 zeroize = { version = "1", features = ["derive"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["native-tls"], optional = true }
+serde = { workspace = true, optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys = { version = "0.3", optional = true }

@@ -7,6 +7,9 @@ use std::{collections::HashMap, future::Future, pin::Pin};
 #[cfg(all(feature = "cloudflare-workers", target_arch = "wasm32"))]
 pub mod cloudflare;
 
+#[cfg(all(feature = "onepassword-connect", not(target_arch = "wasm32")))]
+pub mod onepassword;
+
 #[cfg(feature = "provider-cli")]
 pub mod providers;
 

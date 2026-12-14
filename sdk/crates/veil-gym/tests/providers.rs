@@ -2,8 +2,6 @@
 #![cfg(feature = "providers")]
 use std::{
     convert::Infallible,
-    future::Future,
-    pin::Pin,
     sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -17,10 +15,14 @@ use veil_adapter_cdp::{
 use veil_grant::{Lease, Method, Sink, Subject};
 use veil_projection::{Json, Projection, Vocabulary};
 use veil_vault::{
-    Denied, ProviderError, Secret, SecretSource, Vault,
+    Denied, ProviderError, SecretSource, Vault,
     providers::{AwsSecret, BaoSecret, GcpSecret, VaultKv2Secret},
 };
 use veil_worker::{Decision, Goal, Judge, Outcome, Worker, WorkerError};
+
+#[path = "support/count_reads.rs"]
+mod count_reads;
+use count_reads::CountReads;
 
 // Prevent an ad-hoc ignored test run from reading a developer's configured provider.
 fn require_fixture() {
@@ -49,18 +51,6 @@ impl Judge for FillThenFinish {
         } else {
             Ok(Decision::Done)
         }
-    }
-}
-
-struct CountReads<S> {
-    source: S,
-    count: Arc<AtomicUsize>,
-}
-
-impl<S: SecretSource> SecretSource for CountReads<S> {
-    fn read(&self) -> Pin<Box<dyn Future<Output = Result<Secret, ProviderError>> + Send + '_>> {
-        self.count.fetch_add(1, Ordering::Relaxed);
-        self.source.read()
     }
 }
 

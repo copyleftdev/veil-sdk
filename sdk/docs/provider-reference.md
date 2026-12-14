@@ -5,7 +5,7 @@ description: "Compare AWS Secrets Manager, Google Secret Manager, HashiCorp Vaul
 
 # Secret provider reference
 
-Choose the adapter for the process that will release the secret. A native VEIL worker can read from AWS Secrets Manager, HashiCorp Vault KV v2, OpenBao KV v2, or Google Cloud Secret Manager through a local CLI. A WebAssembly Worker on Cloudflare reads a binding in its own isolate.
+Choose the adapter for the process that will release the secret. A native VEIL worker can read from AWS Secrets Manager, HashiCorp Vault KV v2, OpenBao KV v2, or Google Cloud Secret Manager through a local CLI. The native 1Password adapter reads a Connect server over HTTP with system TLS trust. A WebAssembly Worker on Cloudflare reads a binding in its own isolate.
 
 | Provider | Type in the `veil` crate | Cargo feature | Runtime dependency |
 | --- | --- | --- | --- |
@@ -13,6 +13,7 @@ Choose the adapter for the process that will release the secret. A native VEIL w
 | HashiCorp Vault KV v2 | `veil::vault::providers::VaultKv2Secret` | `provider-cli` | `vault` on `PATH` |
 | OpenBao KV v2 | `veil::vault::providers::BaoSecret` | `provider-cli` | `bao` on `PATH` |
 | Google Cloud Secret Manager | `veil::vault::providers::GcpSecret` | `provider-cli` | `gcloud` on `PATH` |
+| 1Password Connect | `veil::vault::onepassword::OnePasswordConnectSecret` | `onepassword-connect` | Connect server and a vault-scoped read token |
 | Cloudflare deployment secrets and Secrets Store | `veil::vault::cloudflare::CloudflareSecret` | `cloudflare-workers` | `wasm32` target and a bound Worker environment |
 
 ## Source configuration
@@ -24,6 +25,26 @@ Choose the adapter for the process that will release the secret. A native VEIL w
 **Google Cloud.** Supply `project` and the secret `id`. Set `version` to `Some(NonZeroU64)` for a numeric version or `None` for `latest`. Set `location` to `Some(region)` for a regional secret. VEIL decodes the payload from base64 and accepts UTF-8 text, preserving whitespace and trailing newlines. The CLI identity needs permission to access the secret version. [Google Cloud version access](https://docs.cloud.google.com/sdk/gcloud/reference/secrets/versions/access)
 
 **Cloudflare.** Construct `CloudflareSecret::new(env, binding_name)` with the trusted Worker environment as a `wasm_bindgen::JsValue`. At release time the adapter reads the named property. A deployment secret supplies a string directly. An account Secrets Store binding supplies its current string through `get()`. Selection follows the binding configured for that Worker. [Deployment secrets](https://developers.cloudflare.com/workers/configuration/secrets/) · [Secrets Store bindings](https://developers.cloudflare.com/secrets-store/integrations/workers/)
+
+### 1Password Connect
+
+Enable the native Rust feature `onepassword-connect`. The application supplies the Connect origin, bearer token, vault ID, item ID, and field ID. Use HTTPS for a remote server. A numeric loopback address can use HTTP for a local deployment. On Linux, building this feature requires the OpenSSL development libraries.
+
+```rust
+use veil::{Secret, vault::onepassword::OnePasswordConnectSecret};
+
+let source = OnePasswordConnectSecret::new(
+    "https://connect.example.org",
+    Secret::new(connect_token),
+    &vault_id,
+    &item_id,
+    "password",
+)?;
+```
+
+Register the source with `Vault::register_source`. Each authorized read requests the current item visible to Connect. The adapter checks the returned vault and item IDs and selects exactly one string field with the configured ID. The server grants access at the vault level and returns the whole item to the trusted worker. Other fields stay out of the fill. Synchronization with the upstream account can take time after rotation.
+
+A missing, duplicate, or non-string field, a mismatched item, or a response over 8 MiB returns `InvalidValue`. Non-200 responses return `Unavailable`. A read that exceeds 30 seconds returns `Timeout`. The client disables redirects and automatic retries. [1Password Connect API](https://www.1password.dev/connect/api-reference) · [Exercise the adapter](run-the-provider-gym.md#exercise-1password-connect)
 
 ### HashiCorp Vault KV v2
 
