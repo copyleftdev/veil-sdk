@@ -78,6 +78,7 @@ impl OnePasswordConnectSecret {
         url.set_path(&format!("/v1/vaults/{vault_id}/items/{item_id}"));
         let client = Client::builder()
             .https_only(true)
+            .min_tls_version(reqwest::tls::Version::TLS_1_2)
             .redirect(reqwest::redirect::Policy::none())
             .retry(reqwest::retry::never())
             .timeout(Duration::from_secs(30))
