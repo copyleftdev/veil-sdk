@@ -2,6 +2,7 @@
 import hmac
 import json
 import os
+import ssl
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -36,4 +37,8 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+server = ThreadingHTTPServer(("0.0.0.0", 8080), Handler)
+tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+tls.load_cert_chain("/cases/connect.pem", "/cases/connect.key")
+server.socket = tls.wrap_socket(server.socket, server_side=True)
+server.serve_forever()

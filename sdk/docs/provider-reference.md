@@ -5,7 +5,7 @@ description: "Compare AWS Secrets Manager, Google Secret Manager, HashiCorp Vaul
 
 # Secret provider reference
 
-Choose the adapter for the process that will release the secret. A native VEIL worker can read from AWS Secrets Manager, HashiCorp Vault KV v2, OpenBao KV v2, or Google Cloud Secret Manager through a local CLI. The native 1Password adapter reads a Connect server over HTTP with system TLS trust. A WebAssembly Worker on Cloudflare reads a binding in its own isolate.
+Choose the adapter for the process that will release the secret. A native VEIL worker can read from AWS Secrets Manager, HashiCorp Vault KV v2, OpenBao KV v2, or Google Cloud Secret Manager through a local CLI. The native 1Password adapter reads a Connect server over HTTPS with system TLS trust. A WebAssembly Worker on Cloudflare reads a binding in its own isolate.
 
 | Provider | Type in the `veil` crate | Cargo feature | Runtime dependency |
 | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ Choose the adapter for the process that will release the secret. A native VEIL w
 
 ### 1Password Connect
 
-Enable the native Rust feature `onepassword-connect`. The application supplies the Connect origin, bearer token, vault ID, item ID, and field ID. Use HTTPS for a remote server. A numeric loopback address can use HTTP for a local deployment. On Linux, building this feature requires the OpenSSL development libraries.
+Enable the native Rust feature `onepassword-connect`. The application supplies the Connect origin, bearer token, vault ID, item ID, and field ID. Use an HTTPS origin for every deployment. The gym generates a temporary TLS certificate for its local server. On Linux, building this feature requires the OpenSSL development libraries.
 
 ```rust
 use veil::{Secret, vault::onepassword::OnePasswordConnectSecret};

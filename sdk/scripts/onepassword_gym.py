@@ -8,6 +8,8 @@ import hashlib
 import json
 import os
 import secrets
+import ssl
+import time
 import subprocess
 import tempfile
 from copy import deepcopy
@@ -17,7 +19,7 @@ from urllib.request import urlopen
 import jsonschema
 import yaml
 from testcontainers.core.container import DockerContainer
-from testcontainers.core.wait_strategies import HttpWaitStrategy
+from urllib.error import URLError
 
 SDK = Path(__file__).resolve().parents[1]
 FIXTURE = SDK / "scripts/fixtures/onepassword"
@@ -34,12 +36,36 @@ def run_case(env, name):
 
 
 def walk(origin, token, vault, item, field, selected, neighbor, trace):
-    env = {"VEIL_CONNECT_ORIGIN": origin, "VEIL_CONNECT_TOKEN": token, "VEIL_CONNECT_VAULT": vault,
+    env = {"SSL_CERT_FILE": str(trace.parent / "connect.pem"),
+           "VEIL_CONNECT_ORIGIN": origin, "VEIL_CONNECT_TOKEN": token, "VEIL_CONNECT_VAULT": vault,
            "VEIL_CONNECT_ITEM": item, "VEIL_CONNECT_FIELD": field, "VEIL_CONNECT_EXPECT": selected,
            "VEIL_CONNECT_NEIGHBOR": neighbor, "VEIL_CONNECT_TRACE": str(trace)}
     trace.unlink(missing_ok=True)
     run_case(env, "portal_walk")
     return json.loads(trace.read_text())
+
+
+def make_tls(work):
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+                    "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1",
+                    "-keyout", str(work / "connect.key"), "-out", str(work / "connect.pem")],
+                   check=True, capture_output=True)
+    # The private parent directory is accessible only to the gym user.
+    # The non-root vendor image needs read permission on the separately mounted key.
+    (work / "connect.key").chmod(0o444)
+
+
+def wait_for_tls(origin, work):
+    context = ssl.create_default_context(cafile=str(work / "connect.pem"))
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        try:
+            with urlopen(origin + "/heartbeat", context=context, timeout=2) as response:
+                if response.status == 200:
+                    return
+        except (OSError, URLError):
+            time.sleep(0.25)
+    raise RuntimeError("Connect TLS heartbeat did not become ready")
 
 
 def validate_example(item):
@@ -70,10 +96,10 @@ def simulator(work):
     service = (DockerContainer(PYTHON_IMAGE).with_bind_ports(8080, ("127.0.0.1", None))
                .with_volume_mapping(str(work), "/cases", "rw")
                .with_volume_mapping(str(FIXTURE / "server.py"), "/server.py", "ro")
-               .with_env("FIXTURE_TOKEN", token).with_command(["python", "/server.py"])
-               .waiting_for(HttpWaitStrategy(8080, "/heartbeat")))
+               .with_env("FIXTURE_TOKEN", token).with_command(["python", "/server.py"]))
     with service:
-        origin = f"http://127.0.0.1:{service.get_exposed_port(8080)}"
+        origin = f"https://127.0.0.1:{service.get_exposed_port(8080)}"
+        wait_for_tls(origin, work)
         traces = []
         for version in [1, 2]:
             selected = "synthetic-" + secrets.token_hex(16)
@@ -84,7 +110,7 @@ def simulator(work):
             assert (work / "reads").read_text().splitlines() == ["200"] * version
         assert traces[0] == traces[1], "Projected requests changed after rotation"
 
-        env = {"VEIL_CONNECT_ORIGIN": origin, "VEIL_CONNECT_TOKEN": token,
+        env = {"SSL_CERT_FILE": str(work / "connect.pem"), "VEIL_CONNECT_ORIGIN": origin, "VEIL_CONNECT_TOKEN": token,
                "VEIL_CONNECT_VAULT": vault, "VEIL_CONNECT_ITEM": item, "VEIL_CONNECT_FIELD": "password"}
 
         def failure(expected, **overrides):
@@ -114,8 +140,9 @@ if __name__ == "__main__":
     parser.add_argument("--live", action="store_true", help="use dedicated account-backed Connect containers")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="veil-connect-") as directory:
+        make_tls(Path(directory))
         if args.live:
             from onepassword_live import live
-            live(Path(directory), walk)
+            live(Path(directory), walk, wait_for_tls)
         else:
             simulator(Path(directory))

@@ -3,12 +3,12 @@ use crate::{ProviderError, Secret, SecretSource};
 use reqwest::{Client, Url};
 use serde::Deserialize;
 use serde_json::value::RawValue;
-use std::{fmt, future::Future, net::IpAddr, pin::Pin, time::Duration};
+use std::{fmt, future::Future, pin::Pin, time::Duration};
 use zeroize::Zeroizing;
 
 pub struct OnePasswordConnectSecret {
     client: Client,
-    url: Url,
+    request: reqwest::Request,
     token: Secret,
     vault_id: String,
     item_id: String,
@@ -55,17 +55,13 @@ impl OnePasswordConnectSecret {
     ) -> Result<Self, ProviderError> {
         let invalid = ProviderError::InvalidValue;
         let mut url = Url::parse(origin).map_err(|_| invalid)?;
-        let host = url.host_str().ok_or(invalid)?;
-        let loopback = host
-            .trim_matches(['[', ']'])
-            .parse::<IpAddr>()
-            .is_ok_and(|ip| ip.is_loopback());
         let valid_id = |s: &str| {
             s.len() == 26
                 && s.bytes()
                     .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
         };
-        if !(url.scheme() == "https" || (url.scheme() == "http" && loopback))
+        if url.scheme() != "https"
+            || !url.has_host()
             || !url.username().is_empty()
             || url.password().is_some()
             || url.query().is_some()
@@ -81,14 +77,22 @@ impl OnePasswordConnectSecret {
         }
         url.set_path(&format!("/v1/vaults/{vault_id}/items/{item_id}"));
         let client = Client::builder()
+            .https_only(true)
             .redirect(reqwest::redirect::Policy::none())
             .retry(reqwest::retry::never())
             .timeout(Duration::from_secs(30))
             .build()
             .map_err(|_| ProviderError::Unavailable)?;
+        // Freeze the destination before the source enters the vault. A read can only
+        // replay this bodyless GET; item contents never participate in URL construction.
+        let request = client
+            .get(url)
+            .header(reqwest::header::ACCEPT, "application/json")
+            .build()
+            .map_err(|_| invalid)?;
         Ok(Self {
             client,
-            url,
+            request,
             token,
             vault_id: vault_id.into(),
             item_id: item_id.into(),
@@ -104,11 +108,9 @@ impl OnePasswordConnectSecret {
                 ProviderError::Unavailable
             }
         };
-        let mut response = self
-            .client
-            .get(self.url.clone())
+        let request = self.request.try_clone().ok_or(ProviderError::Unavailable)?;
+        let mut response = reqwest::RequestBuilder::from_parts(self.client.clone(), request)
             .bearer_auth(self.token.expose())
-            .header(reqwest::header::ACCEPT, "application/json")
             .send()
             .await
             .map_err(transport)?;
@@ -153,6 +155,7 @@ mod tests {
         let id = "a".repeat(26);
         for origin in [
             "http://example.com",
+            "http://127.0.0.1:8080",
             "https://user@example.com",
             "https://example.com/path",
             "https://example.com/?query",

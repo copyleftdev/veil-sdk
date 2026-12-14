@@ -1,19 +1,19 @@
 """Opt-in account-backed exercise for the dedicated 1Password gym vault."""
 from contextlib import ExitStack
-from http.client import HTTPConnection
+from http.client import HTTPSConnection
 import json
 import os
 from pathlib import Path
 import re
 import secrets
 import shutil
+import ssl
 import subprocess
 import time
 
 import docker
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.network import Network
-from testcontainers.core.wait_strategies import HttpWaitStrategy
 
 API = "1password/connect-api:1.8.5@sha256:9b653c5e6dc66e7cf61f247a27044b8bb2abecc7a55911eb32916d4fbfb3be12"
 SYNC = "1password/connect-sync:1.8.5@sha256:3e4210b2fd11871782d4aaf9c46c132787c97456f2c857986b38dd0465527020"
@@ -30,10 +30,10 @@ def upstream(*args, template=None):
     return None if args[0] == "delete" else json.loads(result.stdout)
 
 
-def wait_for_sync(port, vault, item, token, expected, neighbor):
+def wait_for_sync(port, vault, item, token, expected, neighbor, context):
     start = time.monotonic()
     while time.monotonic() - start < 120:
-        conn = HTTPConnection("127.0.0.1", port, timeout=5)
+        conn = HTTPSConnection("127.0.0.1", port, timeout=5, context=context)
         try:
             conn.request("GET", f"/v1/vaults/{vault}/items/{item}", headers={"Authorization": "Bearer " + token})
             response = conn.getresponse()
@@ -52,7 +52,7 @@ def wait_for_sync(port, vault, item, token, expected, neighbor):
     raise TimeoutError("Connect did not serve the upstream fixture revision within 120 seconds")
 
 
-def live(work, walk):
+def live(work, walk, wait_for_tls):
     required = ("VEIL_OP_TEST_VAULT", "VEIL_OP_CREDENTIALS_FILE", "OP_CONNECT_TOKEN", "OP_SERVICE_ACCOUNT_TOKEN")
     missing = [key for key in required if not os.getenv(key)]
     if missing:
@@ -79,9 +79,17 @@ def live(work, walk):
                     .with_env("OP_BUS_PORT", "11223").with_env("OP_BUS_PEERS", f"{peer}:11223"))
 
         stack.enter_context(service(SYNC, "sync", "api"))
-        api = stack.enter_context(service(API, "api", "sync").with_bind_ports(8080, ("127.0.0.1", None))
-                                  .waiting_for(HttpWaitStrategy(8080, "/heartbeat")))
-        port = int(api.get_exposed_port(8080))
+        api = stack.enter_context(service(API, "api", "sync")
+                                  .with_env("OP_TLS_CERT_FILE", "/tls/connect.pem")
+                                  .with_env("OP_TLS_KEY_FILE", "/tls/connect.key")
+                                  .with_env("OP_HTTPS_PORT", "8443")
+                                  .with_volume_mapping(str(work / "connect.pem"), "/tls/connect.pem")
+                                  .with_volume_mapping(str(work / "connect.key"), "/tls/connect.key")
+                                  .with_bind_ports(8443, ("127.0.0.1", None)))
+        port = int(api.get_exposed_port(8443))
+        origin = f"https://127.0.0.1:{port}"
+        wait_for_tls(origin, work)
+        context = ssl.create_default_context(cafile=str(work / "connect.pem"))
         neighbor = secrets.token_hex(24)
         selected = secrets.token_hex(24)
         template = upstream("template", "get", "Login", "--format", "json")
@@ -100,8 +108,8 @@ def live(work, walk):
                 selected = secrets.token_hex(24)
                 next(f for f in record["fields"] if f["id"] == "password")["value"] = selected
                 upstream("edit", item, "--vault", vault, "--format", "json", template=record)
-            elapsed = wait_for_sync(port, vault, item, token, selected, neighbor)
+            elapsed = wait_for_sync(port, vault, item, token, selected, neighbor, context)
             print(f"Connect served fixture revision {version} after {elapsed:.1f}s", flush=True)
-            traces.append(walk(f"http://127.0.0.1:{port}", token, vault, item, "password",
+            traces.append(walk(origin, token, vault, item, "password",
                                selected, neighbor, work / "trace.json"))
         assert traces[0] == traces[1], "Projected requests changed after upstream rotation"
