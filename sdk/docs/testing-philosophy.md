@@ -3,11 +3,15 @@ search_title: "Testing philosophy | VEIL SDK"
 description: "See how VEIL tests who saw a secret, where it went, and whether a grant can be reused. Reproduce the evidence and inspect the limits of each check."
 ---
 
+<header class="testing-intro" markdown="1">
+
 # Testing philosophy
 
-If a worker loses its reply, is it safe to retry? Count what happened at each end of the handoff. The gym watches the provider, the grant, and the destination independently.
+What observation would prove our privacy claim wrong? The gym records what the provider released, what the destination received, and what the model could see.
 
-Scroll through three trials of the same browser fill, then three places a gateway can stop during an invoice lookup. Each chapter starts with a fresh trial. The diagram shows what the observers recorded on the first attempt.
+</header>
+
+Scroll through three browser fills and three gateway decisions. Each trial starts fresh. The diagram shows what happened on the first attempt.
 
 <div class="walk review-walk" markdown="1">
 <figure class="signal" markdown="1">
@@ -72,6 +76,16 @@ This time billing receives the lookup and replies before the gateway stops. The 
 
 The [protocol gym](run-the-protocol-gym.md) also compares the MCP client’s view with what an HTTP service received. In the [authentication gym](authentication-gym.md#read-a-verified-run), the same public `unavailable` result can accompany a billing HTTP 503 during an issuer outage or HTTP 401 after revocation. In Chromium, the gym toggles a filled password to plain text and checks the next model request still omits it. [Inspect the browser’s refusal diagnostics](release-model.md#diagnose-a-refused-fill)
 
+## Challenge our own assumptions
+
+Suppose an authorized fill succeeds and the next model request contains no password. It is tempting to call the case closed. But the page might echo the value three clicks later. A filter that hides the entire page could also earn a passing result while making the agent useless.
+
+We write down what would disprove the claim before running the trial. In the delayed-echo case, the approved field must receive the exact synthetic secret once. A separate browser connection must confirm that the page echoed it. The judge must still see the ordinary queue rows. We repeat the same sequence with a different secret and compare every model request. A difference in any later request counts as a failure, even if a search for the literal secret finds nothing. [Delayed browser echoes](#delayed-browser-echoes)
+
+We challenge the test itself, too. During development we deliberately marked one synthetic secret as public. The browser test failed on the first request that carried the echo. That tells us the observer was looking in the right place. The opt-in browser canary applies the same principle to planted changes and checks which assertion failed. [How we test the tests](#check-whether-the-tests-notice-a-regression)
+
+A two-node case makes a failure easy to explain. A 100,000-node cascade gives a late replay room to hide. A fresh seed explores another arrangement within the rules we wrote. When a claim extends to screenshots or service logs, it needs an observer there, too. When a run finds a counterexample, keep the seed and revision, then turn the smallest case that still fails into a regression test. [Seeded cascades and replay](#seeded-cascades)
+
 ## Security checks
 
 VEIL runs the following checks in its own GitHub Actions workflows. The tool icons identify the projects we use. The live badges below report the outcomes of VEIL’s runs.
@@ -132,6 +146,56 @@ Then change one fact and predict which side effects should survive. Three cases 
 | The approved field receives the value and its acknowledgment is lost. | A separate browser observer counts exactly one write across the original attempt and retry. | The spent grant blocks another release. |
 
 The worker’s error alone cannot distinguish the last two rows. The browser fixture can, because it observes assignments independently of the adapter’s acknowledgment. In a deployed application, the caller must reconcile an uncertain outcome before issuing another grant. [Inspect the schedules and replay commands](release-model.md#test-a-change-at-the-release-boundary)
+
+### Delayed browser echoes
+
+An approved form receives a synthetic reference once. Several clicks later, the page echoes the reference among 96 public queue rows, moves it into the page title, clears it for one observation, then replays the cached value as a field label. Fixed schedules cover the first, middle, and last rows. Each run adds a seeded row and delay and generates a fresh pair of synthetic values for every schedule. The fixture takes the reference from the actual filled field.
+
+A separate Chromium connection reads the field receipt and the page’s record of each echo. The scripted judge records every request the worker hands it. The test checks that public rows stay readable, the echoed value is withheld, and changing only the synthetic reference leaves the full sequence of judge requests identical. This case covers the browser worker’s structured observations. Screenshots and external service logs are outside its scope.
+
+Run the case from `sdk/` with the browser gym’s Chromium installation:
+
+```sh
+cargo test --locked -p veil-gym --features browser --test browser delayed_canary
+```
+
+### Seeded cascades
+
+The projection gym runs a two-node case, a 100,000-node chain, and a randomly sized graph between those limits. In the long chain, every node receives its predecessor’s value. Only a randomly placed row and the final row echo the secret. In the variable graph, a node can forward its predecessor’s value, clear it, or replay an older receipt. The last node replays the original receipt.
+
+Every node passes through the SDK projection in batches of up to 128 rows. The gym checks the public text, the withheld values, and equality across the two trials. These are in-memory nodes. The Chromium case above covers actual browser actions.
+
+Each test starts with a 256-bit operating-system seed and uses ChaCha20 to generate its cases. To see the seed on a successful run, use `--nocapture`. To replay, set `VEIL_CASCADE_SEED` to the printed 64 hexadecimal digits and rerun the same command on the same revision. Set `VEIL_CASCADE_NODES` to choose the variable graph size.
+
+```sh
+cargo test --locked --release -p veil-gym --test cascade -- --nocapture
+```
+
+### Walk an existing synthetic portal
+
+A component test can isolate one handoff. A portal walk can tell us whether a value reappears several pages later. The optional Ascent walk uses the intent engine’s own portal image and server-side grader. Testcontainers starts a fresh instance for each walk, waits for its health endpoint, and removes it afterward.
+
+On floor one, seed `0x5`, a trusted driver signs in, chooses an area, completes a request, and confirms it. At seven checkpoints it passes the live Chrome observation through VEIL’s production projection. The browser must see the synthetic member ID again on the review page. The projected request must preserve the public review heading and omit the private fixture values. Independently, the portal ledger must record all four scenes as cleared. The grader supplies synthetic inputs to the driver and stays outside the model-visible request.
+
+<figure id="ascent-walkthrough" class="ascent-walkthrough">
+  <video controls playsinline preload="none" width="1280" height="680" poster="../assets/walks/ascent.webp" aria-label="Compare the Chromium portal and VEIL’s projected request from sign-in to confirmation" aria-describedby="ascent-caption">
+    <source src="../assets/walks/ascent.mp4" type="video/mp4">
+    <track kind="captions" src="../assets/walks/ascent.vtt" srclang="en" label="English">
+    <a href="../assets/walks/ascent.mp4">Watch the Ascent walkthrough</a>
+  </video>
+  <figcaption id="ascent-caption">Follow the same request from sign-in to confirmation. On the left, Chromium shows the synthetic portal. On the right, each of seven checkpoints shows an excerpt from the latest projected request. Watch the member ID move from a form field to plain text on the review page. Its projection changes from <code>[filled]</code> to <code>[withheld]</code>. <a href="../assets/walks/ascent.gif" download>Download the full walk as a GIF</a> · <a href="../assets/walks/ascent.webp">Inspect the review snapshot</a></figcaption>
+</figure>
+
+With Docker, Chromium, uv, and a local Ascent image that serves port 8080, run from `sdk/`:
+
+```sh
+cargo build --locked --release -p veil-ffi
+VEIL_CHROME=/path/to/chrome uv run scripts/ascent_walk.py --image veil-ascent:local
+```
+
+To regenerate the walkthrough from a passing run, install FFmpeg and add `--media-dir docs/assets/walks` to the command.
+
+Set `VEIL_FFI_LIB` to the library from that build if it is outside the Python binding’s search path. This walk exercises projection. The browser handoff tests above exercise the worker’s grant and vault checks. For another portal, choose a replayable starting state, a later page where private data actually reappears, and a destination receipt that the scripted driver cannot award itself.
 
 ## Choose evidence that fits the claim
 

@@ -7,6 +7,12 @@ description: "Choose a VEIL integration for a browser fill, private API lookup, 
 
 What should the agent be able to do, and what may it learn? A browser worker can use a password to sign in. A billing tool can use a private account ID to answer a question. A document reader can share just the approved values in a spreadsheet.
 
+## Which models can use the projected view?
+
+VEIL runs in your application before it calls a model. For a frontier chat model, build the provider’s message from the projected view. For TypeSafe AI’s Jev, use that view as the state for a typed decision. Your application owns the provider call. Adding raw page text, screenshots, or tool output to that call gives the model another source of data.
+
+The portal walk checks the projected view at seven checkpoints. The Python binding also tests token replacement in a Jev-shaped request. Both checks run locally. [Watch the portal walk](testing-philosophy.md#ascent-walkthrough) · [Inspect the Python fixture](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/bindings/python/tests/test_veil.py) · [TypeSafe AI’s introduction to Jev](https://typesafe.ai/blog/introducing-system-one-models-and-jev)
+
 ## Document exports and fill diagnostics
 
 Both tools are available in the SDK source on `main`. The v0.1.3 release predates them. [Get the source with both tools](https://github.com/copyleftdev/veil-sdk/tree/23772a3d717d3efe88d1edaa11356fbba35673b3) · [Check published releases](https://github.com/copyleftdev/veil-sdk/releases)

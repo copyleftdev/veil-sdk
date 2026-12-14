@@ -12,6 +12,8 @@ A browser agent needs a password to sign in. If the application puts that passwo
 
 VEIL keeps the value in your application or secret store. The LLM chooses a field from a filtered view of the page. The Rust worker checks the live field and form destination against the grant, then fills the approved field. You can register private references and define field labels or patterns so VEIL also filters recognized values when they reappear in a model request.
 
+Your application can pass the projected view to a frontier chat model or use it as the state for a typed decision with TypeSafe AI’s Jev. [Model compatibility and test coverage](sdk/docs/capabilities.md#which-models-can-use-the-projected-view)
+
 [Run a protected fill](sdk/docs/quickstart.md) · [Inspect the model request](sdk/docs/sensitivity-policy.md)
 
 ## The SDK

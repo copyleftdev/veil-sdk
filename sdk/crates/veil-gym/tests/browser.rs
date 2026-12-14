@@ -158,3 +158,6 @@ async fn evaluation_errors_keep_the_page_exception_out_of_diagnostics() {
     }
     assert_eq!(cdp.eval("2+2".into()).await.unwrap(), 4);
 }
+
+#[path = "browser/delayed_echo.rs"]
+mod delayed_echo;

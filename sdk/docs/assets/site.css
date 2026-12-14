@@ -256,3 +256,59 @@ footer{margin-top:3rem;border-top:1px solid var(--rule)}footer .shell{min-height
   .execution-trace:not(.is-pinned) .trace-map { overflow-x:auto }
   .execution-trace:not(.is-pinned) .trace-map :is(svg,img) { min-width:58rem }
 }
+
+/* Testing guide: align the opening question with the walkthrough's two columns. */
+.testing-intro {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  align-items: baseline;
+  gap: clamp(2rem, 5vw, 6rem);
+  padding-block: .25rem clamp(1.5rem, 3vw, 2.75rem);
+  border-bottom: 1px solid var(--rule);
+}
+.reader .testing-intro h1,
+.reader:has(.testing-intro) main h2 {
+  font-family: var(--sans);
+  font-weight: 600;
+  letter-spacing: -.045em;
+  line-height: 1.07;
+  text-align: start;
+}
+.reader .testing-intro h1 {
+  font-size: clamp(2.5rem, 4.5vw, 4.1rem);
+}
+.reader .testing-intro p {
+  max-width: 46ch;
+  margin: 0;
+  font-size: clamp(1rem, 1.3vw, 1.15rem);
+  line-height: 1.55;
+}
+.reader:has(.testing-intro) main h2 {
+  font-size: clamp(1.65rem, 2.6vw, 2.35rem);
+}
+.reader:has(.testing-intro) main h3 {
+  font-size: 1.2rem;
+  font-weight: 600;
+  letter-spacing: -.02em;
+}
+@media (max-width: 52rem) {
+  .testing-intro {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+}
+
+.ascent-walkthrough { max-width: 60rem; }
+.ascent-walkthrough video {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--rule);
+  border-radius: .35rem;
+}
+.ascent-walkthrough figcaption {
+  max-width: 76ch;
+  margin-top: .75rem;
+  color: var(--muted);
+  font-size: .92rem;
+}
