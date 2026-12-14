@@ -231,7 +231,7 @@ The release workflow also runs the live browser and provider suites, builds the 
 
 ## Turn an integration finding into a portable test
 
-The form gym uses a synthetic dispatch form on loopback. Changing a session parameter leaves the approved submission route intact. Changing only the destination’s queue parameter makes the same saved grant refuse. A second browser connection checks which input received the value when labels reference other controls or become ambiguous.
+The form gym uses a synthetic dispatch form on loopback. Changing a session parameter leaves the approved submission route intact. Changing only the destination’s queue parameter makes the same saved grant refuse. The gym also changes a hidden routing field on a native GET form and changes the page URL under a JavaScript submit handler. Both changes invalidate their respective fingerprints. A second browser connection checks which input received the value when labels reference other controls or become ambiguous.
 
 The projection tests pair ordinary interaction state with private synthetic values. They check that the model can still choose a dropdown, see a required field, and read its instructions while private values stay withheld. From `sdk/`, run both suites with Chromium installed.
 

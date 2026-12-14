@@ -196,3 +196,67 @@ async fn persisted_approval_survives_page_parameters_but_binds_the_submission_ro
         );
     }
 }
+
+#[tokio::test]
+async fn native_routes_follow_the_method_and_ignore_http_fragments() {
+    let (_chrome, mut adapter, mut observer) = fixture().await;
+    let name = "Order reference";
+    let post = adapter.measure_sink(name).await.unwrap().page_digest;
+    observer
+        .eval("document.forms[0].action += '#step'".into())
+        .await
+        .unwrap();
+    assert_eq!(adapter.measure_sink(name).await.unwrap().page_digest, post);
+    observer
+        .eval(
+            r#"
+        const form = document.forms[0];
+        form.method = 'get';
+        form.insertAdjacentHTML('beforeend','<input type="hidden" name="queue" value="primary">');
+        form.removeAttribute('action')
+    "#
+            .into(),
+        )
+        .await
+        .unwrap();
+    let get = adapter.measure_sink(name).await.unwrap().page_digest;
+    observer
+        .eval("history.replaceState(null,'','?session=other#next')".into())
+        .await
+        .unwrap();
+    assert_eq!(adapter.measure_sink(name).await.unwrap().page_digest, get);
+    observer
+        .eval("document.forms[0].elements.queue.value = 'secondary'".into())
+        .await
+        .unwrap();
+    assert_ne!(adapter.measure_sink(name).await.unwrap().page_digest, get);
+}
+
+#[tokio::test]
+async fn intercepted_submit_binds_the_full_page_url() {
+    let (_chrome, adapter, mut observer) = fixture().await;
+    let mut adapter = adapter.with_dynamic_sink(true);
+    observer
+        .eval(
+            r#"
+        document.forms[0].addEventListener('submit', event => {
+          event.preventDefault();
+          fetch('/save' + location.search, {method:'POST',body:target.value}).catch(() => {});
+        });
+        target.name = 'reference';
+        target.required = false;
+    "#
+            .into(),
+        )
+        .await
+        .unwrap();
+    let initial = adapter.measure_sink("Order reference").await.unwrap();
+    assert!(initial.sink_verified);
+    observer
+        .eval("history.replaceState(null,'','?queue=other#next')".into())
+        .await
+        .unwrap();
+    let changed = adapter.measure_sink("Order reference").await.unwrap();
+    assert!(changed.sink_verified);
+    assert_ne!(initial.page_digest, changed.page_digest);
+}
