@@ -55,7 +55,7 @@
       } catch (_) {}
     }
   }
-  const submit = form.querySelector("button[type=submit], button:not([type]), input[type=submit]");
+  const submit = [...form.elements].find(e => e.type === "submit" && !e.matches(":disabled"));
   try {
     if (form.requestSubmit) form.requestSubmit(submit || undefined);
   } catch (_) {}

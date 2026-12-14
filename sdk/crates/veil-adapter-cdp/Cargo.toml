@@ -11,6 +11,7 @@ publish = false
 live = ["dep:tokio", "dep:tokio-tungstenite", "dep:futures-util", "dep:tempfile"]
 
 [dependencies]
+sha2 = "0.10"
 tempfile = { version = "3", optional = true }
 veil-adapter = { path = "../veil-adapter" }
 tokio = { version = "1", features = ["rt", "net", "time", "macros"], optional = true }

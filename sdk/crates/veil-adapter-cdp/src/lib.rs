@@ -15,10 +15,22 @@ use veil_projection::Json;
 
 pub mod ws;
 
-pub const OBSERVE_JS: &str = include_str!("js/observe.js");
+// Keep the same naming function in observation, measurement, probes and final writes.
+macro_rules! with_control_name {
+    ($script:literal) => {
+        concat!(
+            "(() => { const controlName = ",
+            include_str!("js/control_name.js"),
+            "; return (",
+            include_str!($script),
+            "\n);})()"
+        )
+    };
+}
+pub const OBSERVE_JS: &str = with_control_name!("js/observe.js");
 pub const MEASURE_JS: &str = include_str!("js/measure.js");
 pub const INSTRUMENT_JS: &str = include_str!("js/instrument.js");
-const RESOLVE_FIELD_JS: &str = include_str!("js/resolve_field.js");
+const RESOLVE_FIELD_JS: &str = with_control_name!("js/resolve_field.js");
 pub const ACT_JS: &str = include_str!("js/act.js");
 pub const PROBE_TRIGGER_JS: &str = include_str!("js/probe.js");
 pub const PROBE_READ_JS: &str = include_str!("js/probe_read.js");
@@ -248,7 +260,10 @@ impl<C: Cdp> CdpAdapter<C> {
                 Method::Get
             },
             form_action_origin: raw.form_action_origin,
-            page_digest: Digest(raw.page_digest),
+            page_digest: Digest(format!(
+                "sha256:{:x}",
+                <sha2::Sha256 as sha2::Digest>::digest(raw.page_digest.as_bytes())
+            )),
             sink_verified: raw.sink_verified,
             client_side: false,
         };

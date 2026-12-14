@@ -13,9 +13,13 @@ Use `Projection::with_tokens` to pair your application’s private values with t
 
 `schema::request` reconstructs the supported request shape. It selects fields from elements, page state, recent actions, instructions, and criteria. Roles and operations come from explicit lists. Incorrectly typed fields drop out. A target option must have a numeric key and later resolve to an observed element. Arbitrary adapter metadata stays outside the selected request.
 
+An integration can offer `SELECT` and a `select_target` question. Each target must refer to an element in the observation, and its `current_value` follows that element’s privacy rules. The projection accepts booleans for `checked`, `selected`, and `focused`. Only `checked` also accepts `"mixed"`. Inside `form_state`, the allowed keys are `required`, `valid`, and `value_missing`, each a boolean. The integration supplying the operation is responsible for executing it.
+
 ## Discover before shaping
 
 `credentials::sanitize` collects candidate strings from the selected request. Context can come from a password field, a recognized credential assignment, an application-defined sensitive label, or a configured pattern. A labelled target criterion can contribute its current value. Discovery precedes digit shaping so the original bytes still match literal echoes in other fields. Replacement uses leftmost-longest matching. A registered value can map to its supplied handle. Otherwise the replacement is `[withheld]`. [Sensitivity policy](policy.md)
+
+A radio button or checkbox can have a credential-like label and the HTML default value `on`. That combination alone does not register `on` as a secret throughout the request. A private value on that same control, a password input, or a credential detected independently still goes through the usual discovery rules.
 
 ## Render the model view
 

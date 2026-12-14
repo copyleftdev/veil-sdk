@@ -123,6 +123,9 @@ async fn a_submit_that_stays_put_preserves_unsaved_edits() {
     run_case("/stay").await;
 }
 
+#[path = "browser/form_contract.rs"]
+mod form_contract;
+
 #[path = "browser/idp.rs"]
 mod idp;
 

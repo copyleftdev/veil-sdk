@@ -29,8 +29,20 @@ fn choice(input: &Json, allowed: &[&str]) -> Option<Json> {
     allowed.contains(&input.as_str()?).then(|| input.clone())
 }
 
-const ACTIONS: &[&str] = &["CLICK", "TYPE_TEXT", "SCROLL", "WAIT", "DONE", "BLOCKED"];
-const CONTROLS: &[&str] = &["CLICK", "TYPE_TEXT", "SCROLL"];
+fn boolean(input: &Json) -> Option<Json> {
+    matches!(input, Json::Bool(_)).then(|| input.clone())
+}
+
+const ACTIONS: &[&str] = &[
+    "CLICK",
+    "TYPE_TEXT",
+    "SELECT",
+    "SCROLL",
+    "WAIT",
+    "DONE",
+    "BLOCKED",
+];
+const CONTROLS: &[&str] = &["CLICK", "TYPE_TEXT", "SELECT", "SCROLL"];
 const ROLES: &[&str] = &[
     "textbox", "text", "password", "button", "link", "combobox", "checkbox", "radio", "option",
     "listbox",
@@ -41,6 +53,12 @@ fn element(input: &Json) -> Option<Json> {
         "index" if matches!(value, Json::Number(n) if n.as_u64().is_some_and(|v| u32::try_from(v).is_ok())) => {
             Some(value.clone())
         }
+        "checked" => boolean(value).or_else(|| choice(value, &["mixed"])),
+        "selected" | "focused" => boolean(value),
+        "form_state" => fields(value, |key, state| match key {
+            "required" | "valid" | "value_missing" => boolean(state),
+            _ => None,
+        }),
         "role" => choice(value, ROLES),
         "operations" => list(value, |v| choice(v, CONTROLS)),
         "label" | "value" => text(value),
@@ -83,7 +101,7 @@ fn instructions(input: &Json) -> Option<Json> {
 fn question(head: &str, input: &Json) -> Option<Json> {
     if !matches!(
         head,
-        "operation" | "click_target" | "type_text_target" | "scroll_target"
+        "operation" | "click_target" | "type_text_target" | "scroll_target" | "select_target"
     ) {
         return None;
     }

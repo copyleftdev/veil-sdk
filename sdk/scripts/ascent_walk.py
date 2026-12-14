@@ -18,7 +18,9 @@ SDK = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SDK / "bindings/python"))
 from veil import project
 
-OBSERVE = (SDK / "crates/veil-adapter-cdp/src/js/observe.js").read_text()
+JS = SDK / "crates/veil-adapter-cdp/src/js"
+OBSERVE = ("(() => { const controlName = " + (JS / "control_name.js").read_text()
+           + "; return (" + (JS / "observe.js").read_text() + "\n);})()")
 SEED = "0x5"
 
 
