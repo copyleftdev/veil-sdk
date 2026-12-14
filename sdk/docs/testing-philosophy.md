@@ -147,6 +147,24 @@ Then change one fact and predict which side effects should survive. Three cases 
 
 The worker’s error alone cannot distinguish the last two rows. The browser fixture can, because it observes assignments independently of the adapter’s acknowledgment. In a deployed application, the caller must reconcile an uncertain outcome before issuing another grant. [Inspect the schedules and replay commands](release-model.md#test-a-change-at-the-release-boundary)
 
+### Check outgoing requests after an approved fill
+
+What happens after the worker writes a private reference into an approved form? The egress gym arms the Chromium adapter’s page gate with a synthetic reference and one allowed origin. It checks three POSTs against receipts collected by two local HTTP servers.
+
+| Browser action | Expected receiver evidence |
+| --- | --- |
+| Submit the filled form via `fetch` to its approved action | The first server receives exactly one POST containing the reference. |
+| Send the same synthetic marker to the second origin | The browser reports a block and the second server records zero POSTs. |
+| Send a public value to the same route on the second origin | The second server receives exactly that public value. This confirms the route was reachable. |
+
+The gym repeats the trial with a fresh value and compares both model requests and the full egress diagnostic across runs. The diagnostic records origin, method, and whether the request carried the marker. A separate list identifies blocked attempts. An attempted request in the diagnostic alone cannot establish delivery.
+
+This test covers an explicitly armed, document-local gate and literal markers in `fetch` POSTs. Browser-wide network policy, HTTP redirect chains, and credential expiry require separate evidence. Run the case from `sdk/` with Chromium available.
+
+```sh
+cargo test --locked -p veil-gym --features browser --test browser post_fill_egress
+```
+
 ### Delayed browser echoes
 
 An approved form receives a synthetic reference once. Several clicks later, the page echoes the reference among 96 public queue rows, moves it into the page title, clears it for one observation, then replays the cached value as a field label. Fixed schedules cover the first, middle, and last rows. Each run adds a seeded row and delay and generates a fresh pair of synthetic values for every schedule. The fixture takes the reference from the actual filled field.
