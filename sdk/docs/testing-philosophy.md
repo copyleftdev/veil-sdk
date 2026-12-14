@@ -178,12 +178,12 @@ A component test can isolate one handoff. A portal walk can tell us whether a va
 On floor one, seed `0x5`, a trusted driver signs in, chooses an area, completes a request, and confirms it. At seven checkpoints it passes the live Chrome observation through VEIL’s production projection. The browser must see the synthetic member ID again on the review page. The projected request must preserve the public review heading and omit the private fixture values. Independently, the portal ledger must record all four scenes as cleared. The grader supplies synthetic inputs to the driver and stays outside the model-visible request.
 
 <figure id="ascent-walkthrough" class="ascent-walkthrough">
-  <video controls playsinline preload="none" width="1280" height="680" poster="../assets/walks/ascent.webp" aria-label="Compare the Chromium portal and VEIL’s projected request from sign-in to confirmation" aria-describedby="ascent-caption">
-    <source src="../assets/walks/ascent.mp4" type="video/mp4">
-    <track kind="captions" src="../assets/walks/ascent.vtt" srclang="en" label="English">
-    <a href="../assets/walks/ascent.mp4">Watch the Ascent walkthrough</a>
+  <video controls playsinline preload="none" width="1280" height="680" poster="assets/walks/ascent.webp" aria-label="Compare the Chromium portal and VEIL’s projected request from sign-in to confirmation" aria-describedby="ascent-caption">
+    <source src="assets/walks/ascent.mp4" type="video/mp4">
+    <track kind="captions" src="assets/walks/ascent.vtt" srclang="en" label="English">
+    <a href="assets/walks/ascent.mp4">Watch the Ascent walkthrough</a>
   </video>
-  <figcaption id="ascent-caption">Follow the same request from sign-in to confirmation. On the left, Chromium shows the synthetic portal. On the right, each of seven checkpoints shows an excerpt from the latest projected request. Watch the member ID move from a form field to plain text on the review page. Its projection changes from <code>[filled]</code> to <code>[withheld]</code>. <a href="../assets/walks/ascent.gif" download>Download the full walk as a GIF</a> · <a href="../assets/walks/ascent.webp">Inspect the review snapshot</a></figcaption>
+  <figcaption id="ascent-caption">Follow the same request from sign-in to confirmation. On the left, Chromium shows the synthetic portal. On the right, each of seven checkpoints shows an excerpt from the latest projected request. Watch the member ID move from a form field to plain text on the review page. Its projection changes from <code>[filled]</code> to <code>[withheld]</code>. <a href="assets/walks/ascent.mp4">Open the video</a> · <a href="assets/walks/ascent.gif" download>Download the GIF</a> · <a href="assets/walks/ascent.webp">Inspect the review snapshot</a></figcaption>
 </figure>
 
 With Docker, Chromium, uv, and a local Ascent image that serves port 8080, run from `sdk/`:
