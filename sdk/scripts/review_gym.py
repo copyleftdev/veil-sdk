@@ -37,14 +37,20 @@ def main():
     # Guard the advertised coverage if discovery skips a scenario or a fixture is removed.
     if sorted(row["schedule"] for row in browser) != [
         "authorized", "form-changed-before-read", "form-changed-during-read"
-    ] or sorted(row["boundary"] for row in gateway) != [
+    ] or sorted(row["boundary"] for row in gateway["boundaries"]) != [
         "after-commit-before-send", "after-http-return", "after-provider-read", "ordinary-return"
     ]:
         raise SystemExit("Incomplete or duplicate review coverage")
+    if sorted(row["schedule"] for row in gateway["lease_schedules"]) != [
+        "at-expiry", "concurrent-before-expiry", "expires-during-read", "just-before-expiry",
+        "past-expiry", "wall-jumps-forward", "wall-rolls-back-during-read",
+    ]:
+        raise SystemExit("Incomplete or duplicate clock coverage")
     print(json.dumps({"schema_version": 1, "status": "passed",
                       "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=SDK, text=True).strip(),
                       "modified_checkout": bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=SDK)),
-                      "browser_pairs": browser, "gateway_boundaries": gateway}, indent=2))
+                      "browser_pairs": browser, "gateway_boundaries": gateway["boundaries"],
+                      "lease_schedules": gateway["lease_schedules"]}, indent=2))
 
 
 if __name__ == "__main__":

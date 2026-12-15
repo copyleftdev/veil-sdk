@@ -11,6 +11,7 @@ import sys
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+import lease_schedules
 import veil_gateway
 from scenarios import Case, call, fixture, session
 
@@ -110,7 +111,10 @@ async def main():
                 rows.append(await observe(boundary, Path(directory)))
             except Exception as error:
                 raise SystemExit(f"Gateway review failed at {boundary.name} ({type(error).__name__})") from None
-    print(json.dumps(rows))
+    contract = veil_gateway.Contract.model_validate_json(Path("invoice.json").read_bytes())
+    with patch.dict(os.environ, {"VAULT_ADDR": "http://127.0.0.1:8200"}):
+        clocks = lease_schedules.run(contract, SUBJECT, spent_flag)
+    print(json.dumps({"boundaries": rows, "lease_schedules": clocks}))
 
 
 if __name__ == "__main__":
