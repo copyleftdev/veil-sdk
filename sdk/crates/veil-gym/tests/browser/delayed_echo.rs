@@ -169,14 +169,32 @@ async fn delayed_canary_cascades_through_browser_observations() {
         let chrome = Chrome::launch(0).unwrap();
         let mut rng = cascade_seed::seeded_rng();
         let random_case = (rng.random_range(0..ROWS), rng.random_range(2..=12));
+        let mut inventory = Vec::new();
         for (row, delay) in [(0, 2), (ROWS / 2, 4), (ROWS - 1, 3), random_case] {
             let [a, b] = cascade_seed::canaries(&mut rng);
             let first = trial(&chrome, row, delay, &a).await;
-            let second = trial(&chrome, row, delay, &b).await;
+            // Replay the same public walk in a fresh browser process.
+            let fresh = Chrome::launch(0).unwrap();
+            let second = trial(&fresh, row, delay, &format!("δοκιμή-{b}-long")).await;
+            inventory.push(
+                json!({"row":row, "delay":delay, "requests_per_run":first.len(),
+                                  "field_receipts_per_run":1, "processes_per_pair":2}),
+            );
             assert!(
                 first == second,
                 "model requests differed at row {row}, delay {delay}"
             );
+        }
+        if let Ok(path) = std::env::var("VEIL_CASCADE_BROWSER_REPORT") {
+            let seed = std::env::var("VEIL_CASCADE_SEED").expect("provide seed to record evidence");
+            std::fs::write(
+                path,
+                json!({"generator":1, "seed":seed, "rows":ROWS,
+                                       "boundary":"Chromium DOM, judge requests, field writes",
+                                       "schedules":inventory})
+                .to_string(),
+            )
+            .unwrap();
         }
     })
     .await

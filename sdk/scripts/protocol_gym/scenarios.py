@@ -94,8 +94,9 @@ async def call(client, tool, handle):
     return result.content[0].text
 
 
-async def exercise(case, directory):
+async def exercise(case, directory, *, version=1):
     contract = json.loads(Path("invoice.json").read_text())
+    contract["vault"]["version"] = version
     if case.name == "second-tool-contract":
         contract.update(tool="shipment_status", url="http://127.0.0.1:8101/v1/shipping/status",
                         body_field="customer", response_field="state", allowed_values=["shipped"])
@@ -104,7 +105,8 @@ async def exercise(case, directory):
         with closing(http.client.HTTPConnection("127.0.0.1", 8100, timeout=3)) as control:
             control.request("GET", "/certificate")
             (directory / "ca.pem").write_bytes(control.getresponse().read())
-    fixture(8100, {"account": os.environ["TEST_ACCOUNT"], "token": os.environ["TEST_BEARER"],
+    prefix = "" if version == 1 else "rotated-"
+    fixture(8100, {"account": prefix + os.environ["TEST_ACCOUNT"], "token": prefix + os.environ["TEST_BEARER"],
                    "mode": case.mode, "path": urlsplit(contract["url"]).path, "field": contract["body_field"],
                    "response_field": contract["response_field"], "public_value": contract["allowed_values"][-1]})
     config = directory / "contract"
