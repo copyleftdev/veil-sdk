@@ -8,13 +8,34 @@ REPO = "copyleftdev/veil-sdk"
 BASE = Path(__file__).resolve().parents[2] / ".github/policy"
 
 
-def api(route, *, optional=False):
+def api(route):
     result = subprocess.run(["gh", "api", f"repos/{REPO}/{route}"], capture_output=True, text=True)
     if result.returncode:
-        if optional and "HTTP 404" in result.stderr:
-            return None
         raise RuntimeError(f"Cannot inspect {route} (gh exit {result.returncode})")
     return json.loads(result.stdout)
+
+
+def legacy_protection(branch="main"):
+    query = """
+      query($owner: String!, $repo: String!, $ref: String!) {
+        repository(owner: $owner, name: $repo) {
+          ref(qualifiedName: $ref) { name branchProtectionRule { id } }
+        }
+      }
+    """
+    owner, repo = REPO.split("/")
+    response = subprocess.run(
+        ["gh", "api", "graphql", "-f", f"query={query}", "-f", f"owner={owner}",
+         "-f", f"repo={repo}", "-f", f"ref=refs/heads/{branch}"],
+        capture_output=True, text=True, check=True,
+    )
+    result = json.loads(response.stdout)
+    if result.get("errors"):
+        raise ValueError("Cannot inspect legacy branch protection")
+    ref = result["data"]["repository"]["ref"]
+    if not ref or ref["name"] != branch:
+        raise ValueError(f"Cannot inspect refs/heads/{branch}")
+    return ref["branchProtectionRule"]
 
 
 def canonical(value):
@@ -55,7 +76,7 @@ def main():
     ids = {row["id"] for row in expected}
     if set(active) != ids or len(active) != len(ids):
         raise ValueError(f"active ruleset inventory changed: {sorted(active)}")
-    if api("branches/main/protection", optional=True) is not None:
+    if legacy_protection() is not None:
         raise ValueError("legacy main protection is active; review combined effective policy")
     current = {}
     for rule in expected:
