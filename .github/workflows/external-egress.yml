@@ -1,0 +1,42 @@
+name: Browser network namespace qualification
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  policy:
+    name: Loopback destination profile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+      - name: Prepare disposable runner
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends nftables
+          uv venv "$RUNNER_TEMP/egress-venv" --python 3.13
+          uv pip install --python "$RUNNER_TEMP/egress-venv/bin/python" playwright==1.65.3
+          "$RUNNER_TEMP/egress-venv/bin/python" -m playwright install --with-deps --no-shell chromium
+      - name: Refuse startup when kernel enforcement is unavailable
+        run: |
+          marker="$RUNNER_TEMP/egress-started"
+          if sudo unshare --net -- setpriv --bounding-set=-net_admin \
+            "$PWD/sdk/deployment/loopback-egress/install-and-run.sh" "$(readlink /proc/self/ns/net)" "$(id -u)" "$(id -g)" \
+            /usr/bin/touch "$marker"; then exit 1; fi
+          test ! -e "$marker"
+      - name: Observe independent receipts across fresh browser sessions
+        run: |
+          py="$RUNNER_TEMP/egress-venv/bin/python"
+          browser=$("$py" -c 'from playwright.sync_api import sync_playwright; p = sync_playwright().start(); print(p.chromium.executable_path); p.stop()')
+          sdk/deployment/loopback-egress/launch.sh /usr/bin/env HOME="$HOME" "$py" sdk/scripts/egress_profile_gym.py "$browser" > "$RUNNER_TEMP/egress.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: loopback-egress
+          path: ${{ runner.temp }}/egress.json
+          if-no-files-found: error
