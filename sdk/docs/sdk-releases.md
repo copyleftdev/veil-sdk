@@ -138,3 +138,17 @@ python3 -c 'import veil; print(veil.abi_version())'
 ```
 
 The example prints `1` for ABI version 1. Open the bundled `README.md` to run a field classification from your application directory in Python or compile `examples/classify.c` against the same library. C headers live under `include/`. The shared library sits beside the Python wrapper under `veil/`. The wrapper finds the library there automatically.
+
+## Input and ABI qualification
+
+The release bundle targets x86-64 Linux with glibc and C ABI 1. The input-assurance workflow exercises CPython 3.9 through 3.14 against the same shared library, including the optional document parsers. macOS, Windows, musl, other architectures and newer interpreters require separate deployment qualification. The Rust workspace uses the pinned release compiler. The native feature jobs exercise the default core, CLI providers, 1Password Connect, and the two native provider features together. Chromium live transport and the wasm32 Workers binding run in their own browser and isolate jobs.
+
+The native campaign mutates a checked-in synthetic corpus across the four C calls and the Chromium adapter's response handling. It checks named positive controls before accepting a suite result. The report lists the exact test inventory, Rust and proptest versions, seed, case count, resource limits and Git revision. PRs exercise 128 generated cases per property and weekly runs exercise 4,096. Reproduce the latter on Linux with Python 3.11 or newer:
+
+```sh
+RUSTUP_TOOLCHAIN=1.90.0 python3 sdk/scripts/surface_campaign.py --deep --seed 39040 --report surfaces.json
+```
+
+A signal crash, nonzero test exit, CPU limit, build timeout and test wall timeout produce distinct outcomes. A test wall timeout identifies a possible hang; it cannot establish the cause. Replay a failing seed using the same tier and compiler. Proptest shrinks failing inputs and writes replay seeds in the relevant crate's `tests/*.regressions` file. Commit the minimized regression with the fix. The workflow retains these files even on failure.
+
+The C smoke program exercises independent allocation lifetimes, invalid UTF-8, null arguments, error records and null cleanup under AddressSanitizer and UndefinedBehaviorSanitizer. The sanitizers instrument the C caller. A pinned Miri job separately checks the Rust side of selected ABI ownership and error paths. Callers must supply readable, NUL-terminated input and free each VEIL-owned output once. The harness excludes fabricated pointers and double frees, which violate the C contract. Real browser I/O, provider clients and subprocesses run in the integration gyms outside Miri.

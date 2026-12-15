@@ -4,7 +4,7 @@
 //! [`veil_string_free`]. Nothing here holds plaintext or touches a browser; custody (the vault)
 //! and orchestration (the worker, the CDP adapter) stay in the host or in Rust.
 //!
-//! Errors never unwind across the boundary: a bad pointer, bad UTF-8, malformed JSON or an
+//! Errors never unwind across the boundary: a null argument, bad UTF-8, malformed JSON or an
 //! internal panic all come back as a JSON object `{"error": "..."}`, so a caller only ever frees a
 //! valid string.
 //!
