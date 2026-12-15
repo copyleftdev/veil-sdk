@@ -106,7 +106,7 @@ It then plants one regression at a time. Each seed must fail its designated brow
 | Suppress an approved public reference | The judge cannot complete the reference task |
 
 A surviving seed, a stale source match, or an unrelated failure exits nonzero. The browser
-canary is an opt-in companion to the SDK mutation sweep in `scripts/gate.sh`.
+canary runs in CI alongside the grant sweep. Scheduled and release campaigns sweep seven crates. [Release gates and exclusions](docs/sdk-releases.md#mutation-and-candidate-evidence)
 
 ## Design commitments
 

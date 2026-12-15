@@ -6,6 +6,11 @@ on:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      full_assurance:
+        description: Rehearse the complete candidate gate
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -176,19 +181,38 @@ jobs:
       - run: uv run --isolated --python 3.13 --with-requirements sdk/docs-requirements.txt mkdocs build --strict
       - run: python3 sdk/scripts/check_discovery.py
 
+  mutation:
+    uses: ./.github/workflows/mutations.yml
+    with:
+      tier: ${{ (github.ref_type == 'tag' || inputs.full_assurance) && 'full' || 'targeted' }}
+
+  audits:
+    if: github.ref_type == 'tag' || inputs.full_assurance
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    uses: ./.github/workflows/security.yml
+    with:
+      candidate: true
+
   gate:
-    # This name is a required status check on main. A skipped dependency must
-    # produce a failing status, including when a prerequisite job is cancelled.
     name: SDK and release bundle
     if: always()
-    needs: [sdk, gym, protocol, auth, review, docs, proverif]
+    needs: [sdk, gym, protocol, auth, review, docs, proverif, mutation, audits]
     runs-on: ubuntu-24.04
-    permissions: {}
+    permissions:
+      contents: read
     steps:
-      - name: Require every SDK gate to pass
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 sdk/scripts/test_candidate_gate.py
+      - name: Require the exact candidate and all applicable jobs
         env:
-          JOB_RESULTS: ${{ toJSON(needs.*.result) }}
-        run: jq -e 'length == 7 and all(.[]; . == "success")' <<< "$JOB_RESULTS"
+          JOB_RESULTS: ${{ toJSON(needs) }}
+          TIER: ${{ (github.ref_type == 'tag' || inputs.full_assurance) && 'full' || 'targeted' }}
+        run: python3 sdk/scripts/candidate_gate.py "$TIER" "$(git rev-parse HEAD)"
 
   attest:
     name: Attest tagged SDK and replay evidence
@@ -225,6 +249,8 @@ jobs:
           subject-path: |
             dist/${{ github.ref_name }}/veil-ffi-*-x86_64-unknown-linux-gnu.tar.gz
             evidence/provider-replay.json
+            evidence/provider-replay.md
+            dist/${{ github.ref_name }}/SHA256SUMS
 
   draft:
     name: Draft GitHub Release
@@ -260,7 +286,7 @@ jobs:
             echo "The release tag moved after checkout. Draft creation stopped." >&2
             exit 1
           fi
-          for asset in "veil-ffi-${GITHUB_REF_NAME#v}-x86_64-unknown-linux-gnu.tar.gz" provider-replay.json; do
+          for asset in "veil-ffi-${GITHUB_REF_NAME#v}-x86_64-unknown-linux-gnu.tar.gz" SHA256SUMS provider-replay.json provider-replay.md; do
             gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" \
               --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/sdk.yml" \
               --source-ref "$GITHUB_REF" --source-digest "$TESTED_COMMIT" --deny-self-hosted-runners

@@ -34,6 +34,33 @@ To check the Rust consumer locally, run `RUSTUP_TOOLCHAIN=1.90.0 ./sdk/scripts/t
 
 The tag argument checks the intended version. Omit it to package the version declared by the workspace. Run the [provider gym](run-the-provider-gym.md) to exercise the live contracts locally. Maintainers can also run `sdk/scripts/gate.sh` with the local bounded mutation tooling for the longer mutation sweep.
 
+## Mutation and candidate evidence
+
+Every PR and push to main runs the complete grant-crate sweep and the browser canaries. The weekly campaign, each release tag, and manual SDK dispatches with **Rehearse the complete candidate gate** selected run all seven Rust crates plus the browser canaries. Each shard has one mutation worker, two build slots, and a three-hour wall-clock limit. CI runs at most four shards concurrently. Every tag produces fresh evidence, including when another run already tested the same commit.
+
+Download the `mutation-*` artifacts from one workflow run. Each JSON report identifies the revision, tier, shard, tool version, individual outcomes, counts and reproduction command. A caught mutant failed its tests. An unviable mutant failed to build and earns no test credit. A survivor, timeout, unknown outcome, missing shard or unsuccessful process blocks the gate. Each passing shard must catch at least one regression. The browser canaries require the designated assertion to fail after a clean baseline. To reproduce the grant shard in a clean checkout, run:
+
+```sh
+cargo +1.90.0 install --locked cargo-mutants --version 27.0.0
+RUSTUP_TOOLCHAIN=1.90.0 python3 sdk/scripts/mutation_campaign.py run targeted reports/veil-grant veil-grant
+```
+
+### Reviewed mutation exclusions
+
+| Exclusion | Reason and compensating check |
+| --- | --- |
+| Grant CLI entry point | The sweep measures the grant kernel. The SDK workspace builds and tests the CLI and exercises grant authorization directly. |
+| Projection deserializer’s `expecting` function | It formats a diagnostic. Parser and projection tests cover the accepted input and output. |
+| Vault `Drop for Secret` | Safe Rust cannot inspect freed storage to confirm erasure. Review the zeroizing drop implementation when changing secret ownership. |
+| Chromium `ws.rs` | A transport needs a real browser. The live adapter and browser gym exercise it against Chromium and independent receivers. |
+| FFI `veil_abi_version` | Returning the current literal ABI version is equivalent. Extracted C and Python consumers check it in the release bundle. |
+
+Changes to these filters require review alongside the tests that cover the excluded behavior. No surviving mutant is automatically classified as equivalent. The gym supplies the test oracle and sits outside the seven production crates in this sweep.
+
+### Candidate security policy
+
+The release gate requires successful SDK, contract, formal, documentation, mutation, and candidate-specific security jobs. The four CodeQL language analyses must each produce a completed SARIF report with zero findings. OSV must complete a full dependency scan with zero reported vulnerabilities. The candidate workflow blocks medium and high zizmor findings. There are no standing severity waivers. A policy exception requires a reviewed change with a named owner, a specific finding and an expiry; the current gate implements no runtime waiver. Missing evidence blocks signing. Run the full manual rehearsal on the intended revision before tagging.
+
 ## Prepare the release commit
 
 1. Set the same stable `MAJOR.MINOR.PATCH` version in `sdk/Cargo.toml` under `workspace.package` and in `sdk/bindings/python/pyproject.toml` under `project`.
@@ -60,11 +87,19 @@ git push origin refs/tags/v0.1.3
 
 GitHub reruns the SDK, browser/provider, protocol, authentication, boundary review, documentation, and ProVerif jobs at the tag. The required **SDK and release bundle** check collects their results and requires every job to succeed before signing. A version mismatch or a failing check blocks the draft. After they pass, the draft job downloads the tested archive, verifies its SHA-256 checksum, confirms the tag still points to the tested commit, checks that the provider replay report passed against the same clean commit, and attaches the archive, checksum manifest, and replay reports using its repository-scoped `contents: write` permission. The draft job runs without checking out or executing project code. [GitHub CLI release creation](https://cli.github.com/manual/gh_release_create)
 
-Open **Releases**, review the draft notes, binary checksum, and the Markdown and JSON replay evidence, and select **Publish release**. For a transient test failure, rerun the failed jobs at the same tag. If an upload was interrupted after draft creation, download **verified-linux-bundle** from that tag run, check the checksum, and download **provider-replay** from the same run to recover either report. Confirm its commit matches the tag before attaching missing files in the draft editor. For a code correction after publication, ship a new patch version.
+Review the draft notes and the candidate’s workflow results. From the reviewed checkout, verify the four draft assets using the full approved commit SHA and the numeric ID of the successful tag workflow run. The release maintainer needs draft access and read access to the repository’s immutable-release setting.
+
+```sh
+python3 sdk/scripts/publish_candidate.py "$tag" "$approved_commit" "$run_id"
+```
+
+Repeat that command with `--publish` to approve publication. Approval expires seven days after the tag run was created. The command verifies every downloaded digest, its signer, source tag, commit and run, then rechecks the tag and draft inventory. GitHub must have immutable releases enabled before publication. GitHub locks published assets and the tag. Maintainers with release write access can still edit drafts and publish through GitHub directly; restrict that authority to trusted release operators. [GitHub immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)
+
+If independent verification of a published release fails, suspend distribution, preserve the run ID, tag commit, asset digests and verification logs, and notify release maintainers. Investigate the signing workflow and repository access before issuing a corrected version under a new tag. Keep the incident and affected version visible to consumers.
 
 ## Verify release provenance
 
-Starting with v0.1.3, the tagged SDK workflow attests the Linux archive and the machine-readable provider replay report after the required workflow jobs pass. The signing job requires a protected tag and runs on GitHub-hosted infrastructure. The draft job verifies both subjects against the tested commit before attaching the files. The SHA-256 manifest covers the archive. The attestation links the two files to their producing workflow.
+Starting with v0.1.3, the tagged SDK workflow attests the Linux archive and the machine-readable provider replay report after the required workflow jobs pass. The signing job requires a protected tag and runs on GitHub-hosted infrastructure. The current workflow also attests the checksum file and Markdown replay report, and verifies each subject against the tested commit before attaching the files. The SHA-256 manifest covers the archive. The attestation links the two files to their producing workflow.
 
 After a signed release is published, use an authenticated GitHub CLI in an empty directory. Set the tag to that release. Maintainers with draft access can run the same checks before publication.
 

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Check the browser gym against one independently seeded regression per case."""
 
+import argparse
 from dataclasses import dataclass
+import json
 import os
 from pathlib import Path
 import shutil
@@ -68,7 +70,7 @@ def run_tests(copy, env, suite, test=None):
     return child.returncode, output
 
 
-def check(copy, env):
+def check(copy, env, outcomes):
     for suite in dict.fromkeys(seed.suite for seed in SEEDS):
         code, output = run_tests(copy, env, suite)
         cases = [seed.test for seed in SEEDS if seed.suite == suite]
@@ -87,15 +89,21 @@ def check(copy, env):
         finally:
             path.write_text(original)
         if code == 0:
+            outcomes[seed.name] = "survived"
             raise RuntimeError(f"Surviving seed: {seed.name}\n{output}")
         failed = f"test {seed.test} ... FAILED"
         assertion = f"assertion `left == right` failed: {seed.assertion}"
         if code != 101 or failed not in output.splitlines() or assertion not in output.splitlines():
             raise RuntimeError(f"Unexpected failure for {seed.name}:\n{output}")
+        outcomes[seed.name] = "caught"
         print(f"Caught {seed.name} ({seed.test}).", flush=True)
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--report", type=Path)
+    args = parser.parse_args()
+    outcomes = {seed.name: "incomplete" for seed in SEEDS}
     sdk = Path(__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory(prefix="veil-browser-canary-") as temp:
         copy = Path(temp) / "sdk"
@@ -105,7 +113,11 @@ def main():
         shutil.copytree(sdk / "crates", copy / "crates",
                         ignore=shutil.ignore_patterns("target", "mutants.out*"))
         env = dict(os.environ, CARGO_TARGET_DIR=str(copy / "target"), TMPDIR=temp)
-        check(copy, env)
+        try:
+            check(copy, env, outcomes)
+        finally:
+            if args.report:
+                args.report.write_text(json.dumps(outcomes) + "\n")
     print(f"All {len(SEEDS)} planted regressions caught.")
 
 
