@@ -37,8 +37,10 @@ async def main():
                 first = transcript
             else:
                 assert first == transcript, "public MCP messages differed"
+            if result["billing_receipts"] != 1 or result["restart_result"] != "lease_consumed":
+                raise AssertionError("unexpected receipt or restart result")
             rows.append({"version": version, "messages": len(transcript),
-                         "receipts": result["billing_receipts"], "restart": result["restart_result"]})
+                         "receipts": 1, "restart": "lease_consumed"})
     print(json.dumps({"boundary": "MCP stdio and independent HTTP receiver", "runs": rows}))
 
 
