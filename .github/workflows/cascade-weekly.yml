@@ -1,0 +1,26 @@
+name: Weekly projection histories
+on:
+  schedule:
+    - cron: '17 3 * * 4'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  history:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      RUSTUP_TOOLCHAIN: 1.90.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - run: cargo build --locked --release --manifest-path sdk/Cargo.toml -p veil-ffi
+      - run: VEIL_FFI_LIB="$PWD/sdk/target/release/libveil_ffi.so" python3 sdk/scripts/cascade_histories.py --deep --report "$RUNNER_TEMP/projection.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: cascade-histories-deep
+          path: ${{ runner.temp }}/projection.json
+          if-no-files-found: error

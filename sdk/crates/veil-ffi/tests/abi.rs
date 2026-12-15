@@ -161,3 +161,48 @@ fn project_config_defaults_for_theta_and_floor_are_load_bearing() {
         "default floor 20 withholds a line seen in only 5 sessions"
     );
 }
+
+proptest::proptest! {
+    #![proptest_config(proptest::test_runner::Config {
+        failure_persistence: Some(Box::new(proptest::test_runner::FileFailurePersistence::Direct(
+            "tests/abi.regressions"
+        ))),
+        ..proptest::test_runner::Config::default()
+    })]
+    #[test]
+    fn corpus_inputs_return_owned_json(
+        index in 0usize..10,
+        pos in 0usize..64,
+        extra in proptest::collection::vec(1u8..=255, 0..32),
+        truncate in proptest::bool::ANY,
+    ) {
+        let corpus: Vec<String> = serde_json::from_str(include_str!("../../../tests/surface-corpus/inputs.json")).unwrap();
+        assert_eq!(corpus.len(), 10);
+        let mut input = corpus[index].as_bytes().to_vec();
+        let cut = pos.min(input.len());
+        if truncate { input.truncate(cut); }
+        input.splice(cut..cut, extra);
+        let input = CString::new(input).unwrap();
+        let sample = c"{}";
+        let pointers = [
+            veil_kanon_classes(input.as_ptr()),
+            veil_policy_classify(input.as_ptr(), sample.as_ptr()),
+            veil_policy_classify(sample.as_ptr(), input.as_ptr()),
+            veil_project(input.as_ptr(), sample.as_ptr()),
+            veil_project(sample.as_ptr(), input.as_ptr()),
+            veil_grant_authorize(input.as_ptr(), sample.as_ptr()),
+            veil_grant_authorize(sample.as_ptr(), input.as_ptr()),
+        ];
+        for ptr in pointers {
+            assert!(!ptr.is_null());
+            let bytes = unsafe { CStr::from_ptr(ptr) }.to_bytes();
+            let response = serde_json::from_slice::<serde_json::Value>(bytes);
+            unsafe { veil_string_free(ptr) };
+            let value = response.unwrap();
+            assert_ne!(value["error"], "internal panic");
+            if input.to_str().is_err() {
+                assert!(value["error"].is_string());
+            }
+        }
+    }
+}

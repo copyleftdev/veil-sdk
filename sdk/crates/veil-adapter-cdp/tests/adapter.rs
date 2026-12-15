@@ -481,3 +481,41 @@ async fn a_changed_field_or_an_unverified_sink_prevents_a_bound_fill() {
         Err(CdpError::FieldChanged)
     ));
 }
+
+proptest::proptest! {
+    #![proptest_config(proptest::test_runner::Config {
+        failure_persistence: Some(Box::new(proptest::test_runner::FileFailurePersistence::Direct(
+            "tests/adapter.regressions"
+        ))),
+        ..proptest::test_runner::Config::default()
+    })]
+    #[test]
+    fn corpus_browser_replies_preserve_action_and_measurement_contracts(
+        index in 0usize..10, property in 0usize..6, shape in 0usize..6,
+    ) {
+        use serde_json::{Value, json};
+        let corpus: Vec<String> = serde_json::from_str(include_str!("../../../tests/surface-corpus/inputs.json")).unwrap();
+        assert_eq!(corpus.len(), 10);
+        let mut reply: Value = serde_json::from_str(&corpus[index]).unwrap_or(Value::Null);
+        let keys = ["found", "ok", "reason", "sink_verified", "requests", "blocked"];
+        let values = [Value::Null, json!(true), json!(false), json!(1), json!("fixture-private"), json!([])];
+        if let Some(object) = reply.as_object_mut() {
+            object.insert(keys[property].into(), values[shape].clone());
+        }
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        runtime.block_on(async {
+            let cdp = MockCdp {
+                measure: reply.clone(), act: reply.clone(), egress: reply.clone(), ..MockCdp::default()
+            };
+            let mut adapter = CdpAdapter::attach(cdp).await.unwrap();
+            assert_eq!(adapter.execute(&Action::Wait).await.is_ok(), reply["ok"] == true);
+            if let Ok(measurement) = adapter.measure_sink("sample").await {
+                assert_eq!(reply["found"], true);
+                assert_eq!(measurement.sink_verified, reply["sink_verified"] == true);
+            }
+            if let Err(error) = adapter.egress_report().await {
+                assert!(!error.to_string().contains("fixture-private"));
+            }
+        });
+    }
+}

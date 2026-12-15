@@ -86,7 +86,26 @@ jobs:
           PYTHON
       - run: cargo install --locked wasm-bindgen-cli --version 0.2.108
       - run: cargo test --locked --manifest-path sdk/Cargo.toml -p veil-adapter-cdp --features live --lib
-      - run: cargo test --locked --manifest-path sdk/Cargo.toml -p veil-gym --features browser --test browser
+      - name: Exercise browser and projection histories
+        env:
+          TIER: ${{ github.event_name }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/cascades"
+          export VEIL_CASCADE_SEED="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+          export VEIL_CASCADE_BROWSER_REPORT="$RUNNER_TEMP/cascades/browser.json"
+          printf '{"generator":1,"revision":"%s","seed":"%s","topology":"delayed-browser-echo","rows":96}\n' "$GITHUB_SHA" "$VEIL_CASCADE_SEED" > "$RUNNER_TEMP/cascades/browser-parameters.json"
+          cargo test --locked --manifest-path sdk/Cargo.toml -p veil-gym --features browser --test browser
+          test -s "$VEIL_CASCADE_BROWSER_REPORT"
+          cargo build --locked --release --manifest-path sdk/Cargo.toml -p veil-ffi
+          args=()
+          if [[ "$TIER" == schedule || "$TIER" == workflow_dispatch ]]; then args+=(--deep); fi
+          VEIL_FFI_LIB="$PWD/sdk/target/release/libveil_ffi.so" python3 sdk/scripts/cascade_histories.py "${args[@]}" --report "$RUNNER_TEMP/cascades/projection.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: cascade-histories
+          path: ${{ runner.temp }}/cascades/
+          if-no-files-found: error
       - name: Exercise the 1Password Connect contract and paired portal walks
         run: |
           cargo test --locked --manifest-path sdk/Cargo.toml -p veil-vault --features onepassword-connect
@@ -118,6 +137,13 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Compare versioned MCP transcripts and destination receipts after restart
+        run: uv run --script sdk/scripts/protocol_gym.py --cascade > "$RUNNER_TEMP/cascade-protocol.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: cascade-protocol
+          path: ${{ runner.temp }}/cascade-protocol.json
+          if-no-files-found: error
       - name: Run the isolated protocol gym
         run: uv run --script sdk/scripts/protocol_gym.py > "$RUNNER_TEMP/protocol-replay.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
