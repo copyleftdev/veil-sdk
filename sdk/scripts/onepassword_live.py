@@ -30,6 +30,24 @@ def upstream(*args, template=None):
     return None if args[0] == "delete" else json.loads(result.stdout)
 
 
+PREFIX = "VEIL hosted canary "
+
+
+def orphan_check(vault):
+    records = upstream("list", "--vault", vault, "--format", "json")
+    if any(row["title"].startswith(PREFIX) for row in records):
+        raise RuntimeError("An active canary remains in the dedicated vault. Review it before another run.")
+
+
+def remove_created(vault, title):
+    # Recover even when the create succeeded upstream but its response was lost.
+    records = upstream("list", "--vault", vault, "--format", "json")
+    for row in records:
+        if row["title"] == title:
+            upstream("delete", row["id"], "--vault", vault)
+    orphan_check(vault)
+
+
 def wait_for_sync(port, vault, item, token, expected, neighbor, context):
     start = time.monotonic()
     while time.monotonic() - start < 120:
@@ -52,7 +70,7 @@ def wait_for_sync(port, vault, item, token, expected, neighbor, context):
     raise TimeoutError("Connect did not serve the upstream fixture revision within 120 seconds")
 
 
-def live(work, walk, wait_for_tls):
+def live(work, walk, wait_for_tls, run_case):
     required = ("VEIL_OP_TEST_VAULT", "VEIL_OP_CREDENTIALS_FILE", "OP_CONNECT_TOKEN", "OP_SERVICE_ACCOUNT_TOKEN")
     missing = [key for key in required if not os.getenv(key)]
     if missing:
@@ -60,6 +78,7 @@ def live(work, walk, wait_for_tls):
     vault = os.environ["VEIL_OP_TEST_VAULT"]
     if not re.fullmatch("[a-z0-9]{26}", vault):
         raise ValueError("Expected the dedicated test vault ID")
+    orphan_check(vault)
     token = os.environ["OP_CONNECT_TOKEN"]
     creds = work / "connect.json"
     shutil.copyfile(Path(os.environ["VEIL_OP_CREDENTIALS_FILE"]), creds)
@@ -93,15 +112,16 @@ def live(work, walk, wait_for_tls):
         neighbor = secrets.token_hex(24)
         selected = secrets.token_hex(24)
         template = upstream("template", "get", "Login", "--format", "json")
-        template["title"] = "VEIL gym " + secrets.token_hex(8)
+        template["title"] = PREFIX + secrets.token_hex(16)
         for field in template["fields"]:
             if field["id"] == "password":
                 field["value"] = selected
             if field["id"] == "username":
                 field["value"] = neighbor
+        stack.callback(remove_created, vault, template["title"])
         record = upstream("create", "--vault", vault, "--format", "json", "-", template=template)
         item = record["id"]
-        stack.callback(upstream, "delete", item, "--vault", vault)
+
         traces = []
         for version in [1, 2]:
             if version == 2:
@@ -113,3 +133,8 @@ def live(work, walk, wait_for_tls):
             traces.append(walk(origin, token, vault, item, "password",
                                selected, neighbor, work / "trace.json"))
         assert traces[0] == traces[1], "Projected requests changed after upstream rotation"
+        env = {"SSL_CERT_FILE":str(work / "connect.pem"), "VEIL_CONNECT_ORIGIN":origin, "VEIL_CONNECT_VAULT":vault,
+               "VEIL_CONNECT_ITEM":item, "VEIL_CONNECT_FIELD":"password"}
+        run_case({**env,"VEIL_CONNECT_TOKEN":"invalid","VEIL_CONNECT_EXPECT_ERROR":"unavailable"}, "failed_read")
+        run_case({**env,"VEIL_CONNECT_TOKEN":token,"VEIL_CONNECT_FIELD":"absent","VEIL_CONNECT_EXPECT_ERROR":"invalid"},
+                 "failed_read")
