@@ -76,6 +76,10 @@ def validate(data, commit, cat):
     ]:
         cases = [r[field] for r in data[suite][key]]
         require(sorted(cases) == sorted(cat[name]), f"{name}: required case inventory differs")
+        if name in cat["case_result_sha256"]:
+            rows = sorted(data[suite][key], key=lambda row: row[field])
+            sanitized = json.dumps(rows, sort_keys=True, separators=(",",":")).encode()
+            require(digest(sanitized) == cat["case_result_sha256"][name], f"{name}: bounded result differs")
         record(name, cases)
     require(data["provider"]["gym_exit_code"] == 0 and all(row["status"] == "passed" for row in data["provider"]["cases"]),
             "incomplete provider replay")

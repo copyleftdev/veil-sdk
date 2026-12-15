@@ -92,5 +92,12 @@
     "codeql/actions": "passed",
     "zizmor": "passed",
     "osv-full": "passed"
+  },
+  "case_result_sha256": {
+    "auth": "1c525c69ad4887d1159c97e25962653e82a0c4ce2664f34e3697632520c4617c",
+    "protocol": "88dd13fd1edd2abdb486b64d225038cc3bb995cafc45cf2131bd1c165f6669e0",
+    "review-browser": "4597ca833d89a13686840f57fb24b30d023d7873eb32f9bf20b2ba19158bf2ab",
+    "review-gateway": "8b7f0d89fafc454478e3dfc57a81f6c598210638db5034e4102fdb5bca7c091b",
+    "review-clock": "c6b3e2aa4edf4c2c721737748ed060d8db039dd3fd130e795e27947260d8eff5"
   }
 }

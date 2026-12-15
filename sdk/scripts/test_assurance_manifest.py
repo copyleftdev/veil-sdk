@@ -27,6 +27,8 @@ def main():
         lambda d: d["protocol"]["cases"].append(d["protocol"]["cases"][0]),
         lambda d: d["review"].update(commit="0"*40),
         lambda d: d["formal"]["verdicts"].clear(),
+        lambda d: d["protocol"]["cases"][0].update(billing_receipts=900),
+        lambda d: d["auth"]["cases"][0].update(http_status=[]),
         lambda d: d["mutation-veil-vault"]["outcomes"].pop(next(iter(d["mutation-veil-vault"]["outcomes"]))),
         lambda d: d["security"]["results"].pop("codeql/rust"),
     ]:
