@@ -30,7 +30,7 @@ async fn qualified_version_reaches_the_approved_field_once() {
                 },
                 outcome,
             )
-            .await
+            .await;
         }
         "gcp" => {
             check_delivery(
@@ -46,7 +46,7 @@ async fn qualified_version_reaches_the_approved_field_once() {
                 },
                 outcome,
             )
-            .await
+            .await;
         }
         _ => panic!("unknown provider"),
     }
