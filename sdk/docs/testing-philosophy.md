@@ -227,7 +227,7 @@ Set `VEIL_FFI_LIB` to the library from that build if it is outside the Python bi
 
 ## Read the evidence for a release
 
-Choose your adapter in the [v0.1.1 replay report](replay-evidence.md). Each row links to the tested revision and names the observer that confirmed the first use. For Cloudflare that observer runs inside the Worker. For the three native adapters it reads the password field through a separate Chrome connection. Both paths then try to spend the same grant a second time.
+Use the provider replay report for the commit or release you are assessing. Each row identifies its fixture, the observer that checked delivery and the replay outcome. Browser cases use a separate Chromium connection. The Cloudflare case checks the value inside the Worker. [Current contracts and archived release evidence](replay-evidence.md)
 
 ## Check whether the tests notice a regression
 

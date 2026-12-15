@@ -147,13 +147,12 @@ The provider identity determines which secret the adapter can read. The grant co
 
 <div class="run-receipt" markdown="1">
 
-**Local gym run · 12 December 2026**<br>
-Seven native provider tests passed inside the first pytest suite. The second suite passed the Cloudflare Worker contract. The current gym also runs two 1Password Connect simulator walks. [Run all six local adapter contracts](run-the-provider-gym.md#run-all-local-contracts)
+Each local adapter contract checks the first authorized use and a second attempt with the spent grant. The CI report identifies the fixture, observer, and tested commit. [Inspect the provider replay evidence](replay-evidence.md)
 
 </div>
 
 <div class="adapter-evidence" markdown="1">
-<section markdown="1">
+<section markdown="1" data-provider="AWS Secrets Manager">
 
 ### AWS Secrets Manager
 
@@ -162,7 +161,7 @@ Seven native provider tests passed inside the first pytest suite. The second sui
 **Gym evidence.** The AWS CLI reads through Moto. After rotation, a grant pinned to the first version fills Chrome with that version. A second fill returns `AlreadySpent`. [Inspect the adapter](architecture/providers.md#aws-adapter) · [AWS read contract](https://docs.aws.amazon.com/secretsmanager/latest/apireference/API_GetSecretValue.html)
 
 </section>
-<section markdown="1">
+<section markdown="1" data-provider="Google Cloud Secret Manager">
 
 ### Google Cloud Secret Manager
 
@@ -171,7 +170,7 @@ Seven native provider tests passed inside the first pytest suite. The second sui
 **Gym evidence.** The Google Cloud CLI reads from a local emulator. Chrome receives the pinned version. Separate assertions check UTF-8 with a trailing newline and rejection of a binary payload. [Inspect the adapter](architecture/providers.md#google-adapter) · [Google version access](https://cloud.google.com/secret-manager/docs/access-secret-version)
 
 </section>
-<section markdown="1">
+<section markdown="1" data-provider="HashiCorp Vault KV v2">
 
 ### HashiCorp Vault KV v2
 
@@ -180,7 +179,7 @@ Seven native provider tests passed inside the first pytest suite. The second sui
 **Gym evidence.** Vault 2.2.2 serves two revisions. A pinned grant delivers the first revision to Chrome after rotation. A second attempt makes zero additional source reads. A scoped token cannot deliver a value from a different record. [Inspect the adapter](architecture/providers.md#hashicorp-vault-adapter) · [Vault KV v2 read contract](https://developer.hashicorp.com/vault/api-docs/secret/kv/kv-v2#read-secret-version)
 
 </section>
-<section markdown="1">
+<section markdown="1" data-provider="OpenBao KV v2">
 
 ### OpenBao KV v2
 
@@ -189,7 +188,16 @@ Seven native provider tests passed inside the first pytest suite. The second sui
 **Gym evidence.** A disposable OpenBao server holds two revisions. The scoped token reads the record, Chrome receives the first revision, and requesting a missing field returns an error. [Inspect the adapter](architecture/providers.md#openbao-adapter) · [OpenBao KV read contract](https://openbao.org/docs/commands/kv/get/)
 
 </section>
-<section markdown="1">
+<section markdown="1" data-provider="1Password Connect">
+
+### 1Password Connect
+
+**Authority.** The Connect token grants access to a vault. The adapter checks the vault and item IDs and selects the configured field by ID.
+
+**Gym evidence.** The local TLS simulator serves two item versions. A second browser connection checks the portal receipt after each fill, and the gym compares the model requests across rotation. [Inspect the adapter](architecture/providers.md#1password-connect)
+
+</section>
+<section markdown="1" data-provider="Cloudflare">
 
 ### Cloudflare secrets
 

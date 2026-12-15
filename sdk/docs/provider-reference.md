@@ -1,6 +1,6 @@
 ---
 search_title: "Secret provider adapters | VEIL SDK reference"
-description: "Compare AWS Secrets Manager, Google Secret Manager, HashiCorp Vault KV v2, OpenBao, and Cloudflare adapters by runtime, version selection, credentials, and failure behavior."
+description: "Compare AWS Secrets Manager, Google Secret Manager, HashiCorp Vault KV v2, OpenBao, 1Password Connect, and Cloudflare adapters by runtime, version selection, credentials, and failure behavior."
 ---
 
 # Secret provider reference
