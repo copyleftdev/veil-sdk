@@ -2,17 +2,8 @@ name: Build and deploy VEIL documentation
 on:
   push:
     branches: [main]
-    paths:
-      - 'mkdocs.yml'
-      - 'sdk/docs/**'
-      - 'sdk/gateway/invoice.json'
-      - 'sdk/evidence/**'
-      - 'sdk/docs-theme/**'
-      - 'sdk/docs-requirements.txt'
-      - 'sdk/scripts/check_discovery.py'
-      - 'sdk/crates/**'
-      - 'sdk/bindings/python/veil/**'
-      - '.github/workflows/pages.yml'
+  schedule:
+    - cron: '43 6 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -30,13 +21,17 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - run: uv run --isolated --python 3.13 --with-requirements sdk/docs-requirements.txt mkdocs build --strict
-      - run: python3 sdk/scripts/check_discovery.py
+      - run: ./sdk/scripts/build_docs.sh
+      - name: Check the published site against main
+        if: github.event_name == 'schedule'
+        run: python3 sdk/scripts/docs_drift.py --live
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: github.event_name != 'schedule'
         with:
           path: sdk/target/mkdocs
 
   deploy:
+    if: github.event_name != 'schedule' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -49,3 +44,15 @@ jobs:
       - name: Deploy to Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  verify:
+    name: Verify published documentation
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+      - run: ./sdk/scripts/build_docs.sh --live

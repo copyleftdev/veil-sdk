@@ -45,6 +45,7 @@ Look for a Cargo summary with **seven passed** and a final pytest summary with *
 | HashiCorp Vault KV v2 | Latest reads return revision 2. A pinned fill delivers revision 1 exactly, and replay makes no second source read. A missing field, a non-string field, and a token denied access to a seeded record all leave the browser field empty. |
 | OpenBao and AWS | After version 2 exists, a grant pinned to version 1 fills the password field with version 1. The judge’s requests omit the fixture password, and the worker refuses a second fill. Latest and missing-value reads also have explicit assertions. |
 | Google Cloud | The same pinned-version fill and replay checks pass. The adapter reads the latest version, handles a missing version, preserves UTF-8 and a trailing newline, and rejects a binary payload. |
+| 1Password Connect | The schema-validated simulator supplies two versions of an item. An independent browser connection checks delivery before and after rotation. The projected requests stay equal, and a spent grant is refused. |
 | Cloudflare | The compiled vault reads a deployment binding and observes a Secrets Store update. Deleted and missing bindings fail. An unverified sink and an attempted replay are refused. The Worker returns a status and an empty body. |
 
 These checks cover local runtime and adapter behavior. Production IAM, KMS configuration, regional Google endpoints, and Cloudflare account permissions require validation in the target account. The browser assertions live in `sdk/crates/veil-gym/tests/providers.rs`. The Worker assertions live under `sdk/scripts/fixtures/cloudflare/`.
@@ -75,7 +76,7 @@ cargo test --locked --manifest-path sdk/Cargo.toml -p veil-vault --test vault ex
 
 ### Single-use replay
 
-The three native browser cases call `check_fill` in `sdk/crates/veil-gym/tests/providers.rs`. Each reads the filled field through a second Chrome connection and checks that another worker step with the same grant returns `Denied::AlreadySpent`. The Cloudflare fixture checks replay inside the isolate after release. [Run all local contracts](#run-all-local-contracts)
+The CLI adapter browser cases call `check_fill` in `sdk/crates/veil-gym/tests/providers.rs`. Each reads the filled field through a second Chrome connection and checks that another worker step with the same grant returns `Denied::AlreadySpent`. The Cloudflare fixture checks replay inside the isolate after release. [Run all local contracts](#run-all-local-contracts)
 
 ## Recover from a failed run
 

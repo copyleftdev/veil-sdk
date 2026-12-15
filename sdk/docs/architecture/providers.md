@@ -1,6 +1,6 @@
 ---
 search_title: "Secret provider implementations | VEIL architecture"
-description: "Inspect native CLI adapters and Cloudflare Worker bindings. Trace how the vault requests a selected secret version and handles provider errors."
+description: "Inspect native CLI adapters, the 1Password Connect HTTPS client and Cloudflare Worker bindings. Trace how the vault requests a selected secret version and handles provider errors."
 ---
 
 # Secret providers
@@ -9,7 +9,7 @@ A provider implements `SecretSource::read` and returns a `Secret` or `ProviderEr
 
 ## Native execution
 
-The native adapters construct a Tokio command and pass arguments directly to their CLI. The shared `read_json` helper closes stdin, discards stderr, and applies a 30-second timeout. Process launch and unsuccessful exit map to `Unavailable`. A timeout maps to `Timeout`. Invalid JSON maps to `InvalidValue`. A successful process can still return an unusable value.
+The CLI adapters construct a Tokio command and pass arguments directly to their CLI. The shared `read_json` helper closes stdin, discards stderr, and applies a 30-second timeout. Process launch and unsuccessful exit map to `Unavailable`. A timeout maps to `Timeout`. Invalid JSON maps to `InvalidValue`. A successful process can still return an unusable value.
 
 | Adapter | Selection and decoding | What to inspect on a successful exit with a bad value |
 | --- | --- | --- |
@@ -17,6 +17,10 @@ The native adapters construct a Tokio command and pass arguments directly to the
 | <span id="hashicorp-vault-adapter"></span>`VaultKv2Secret` | Invokes `vault kv get` with a KV v2 mount, record path, and optional revision. Shares field selection with the OpenBao adapter. | The named field under `data.data` must exist and contain a string. |
 | <span id="openbao-adapter"></span>`BaoSecret` | Reads a KV v2 record by mount and path, optionally passing a positive revision. Takes the configured field under `data.data`. | Missing field or non-string value yields `InvalidValue`. |
 | <span id="google-adapter"></span>`GcpSecret` | Selects the numeric version or `latest`, with optional region. Reads `payload.data`, tries URL-safe then standard base64, and decodes UTF-8. | Absent or malformed payload, invalid base64, or non-UTF-8 bytes yields `InvalidValue`. |
+
+## 1Password Connect
+
+`OnePasswordConnectSecret` uses an HTTPS client to request the configured vault and item. It checks both returned IDs and requires exactly one matching field with a string value. A missing or ambiguous field fails the read. The Connect simulator exercises the same adapter with synthetic values. [Configuration and scope](../provider-reference.md#1password-connect)
 
 ## Cloudflare bindings
 
@@ -46,6 +50,17 @@ From the repository root, run `./sdk/scripts/provider_gym.sh` on a prepared host
 
 ````rust
 --8<-- "sdk/crates/veil-vault/src/cloudflare.rs"
+````
+
+</details>
+
+<details id="connect-reads" class="source-file" data-symbols="struct OnePasswordConnectSecret|async fn fetch|impl SecretSource for OnePasswordConnectSecret" markdown="1">
+<summary>Connect item and field selection · <code>onepassword.rs</code></summary>
+
+[Open sdk/crates/veil-vault/src/onepassword.rs on GitHub](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/crates/veil-vault/src/onepassword.rs)
+
+````rust
+--8<-- "sdk/crates/veil-vault/src/onepassword.rs"
 ````
 
 </details>
