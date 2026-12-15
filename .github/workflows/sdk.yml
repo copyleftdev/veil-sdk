@@ -113,10 +113,9 @@ jobs:
           name: cascade-histories
           path: ${{ runner.temp }}/cascades/
           if-no-files-found: error
-      - name: Exercise the 1Password Connect contract and paired portal walks
+      - name: Exercise the 1Password Connect adapter
         run: |
           cargo test --locked --manifest-path sdk/Cargo.toml -p veil-vault --features onepassword-connect
-          uv run --locked --python 3.13 sdk/scripts/onepassword_gym.py
       - name: Check hosted qualification lifecycle with synthetic identities
         run: |
           python3 sdk/scripts/test_hosted_cloud.py

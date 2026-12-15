@@ -1,11 +1,11 @@
 ---
 search_title: "Test browser and vault provider contracts | VEIL SDK"
-description: "Run disposable HashiCorp Vault, OpenBao, AWS, Google Cloud, and Cloudflare fixtures. Check version pinning, single-use replay, and what reaches the model."
+description: "Run disposable HashiCorp Vault, OpenBao, AWS, Google Cloud, Cloudflare, and 1Password Connect fixtures. Check version pinning, single-use replay, and what reaches the model."
 ---
 
 # Run the provider gym
 
-Run the gym when you change a provider adapter or the vault’s release path. It checks whether the worker fills the authorized browser field with the requested secret version and whether replaying the same single-use grant fails. A second suite checks Cloudflare bindings inside a local Worker. Both suites use synthetic secrets.
+Core CI exercises all six vault adapters locally. It requires no vault subscription, cloud project, or provider credentials. Synthetic secrets pass through the SDK to a disposable browser or Worker. The fixtures check the authorized destination and then try the spent grant again. The 1Password Connect simulator also compares what the model sees before and after rotation.
 
 ## Prepare the host
 
@@ -18,7 +18,9 @@ rustup target add wasm32-unknown-unknown
 cargo install --locked wasm-bindgen-cli --version 0.2.108
 ```
 
-## Run both suites
+<a id="run-both-suites"></a>
+
+## Run all local contracts
 
 From the repository root, run the following command. Set `VEIL_CHROME` to the executable on your machine. The launcher can also discover Chromium in the Linux Playwright cache when the variable is unset.
 
@@ -26,17 +28,17 @@ From the repository root, run the following command. Set `VEIL_CHROME` to the ex
 VEIL_CHROME=/usr/bin/google-chrome ./sdk/scripts/provider_gym.sh
 ```
 
-The runner starts disposable services, seeds two versions, and supplies isolated clients to the Rust tests. HashiCorp Vault 2.2.2 and OpenBao run in separate containers with scoped read tokens. AWS and Google clients call local emulators. The Cloudflare suite runs the compiled vault inside Miniflare/workerd. The fixture supplies the identities and endpoints for all five providers. The fixture is defined in `sdk/scripts/provider_gym.py`.
+The runner starts disposable services, seeds two versions, and supplies isolated clients to the Rust tests. HashiCorp Vault 2.2.2 and OpenBao run in separate containers with scoped read tokens. AWS and Google clients call local emulators. The Cloudflare suite runs the compiled vault inside Miniflare/workerd. The 1Password Connect simulator serves a vendor-schema fixture over local TLS and runs two browser walks. The gym supplies all six adapters with local endpoints or bindings. The fixture is defined in `sdk/scripts/provider_gym.py`.
 
 ## Generate a replay report
 
 From the repository root, run `python3 sdk/scripts/replay_report.py` with the same prerequisites. Set `VEIL_CHROME` to record the browser version. The command runs the existing provider gym once and writes `provider-replay.md` and `provider-replay.json` under `sdk/target/replay-evidence/`. Each row identifies the fixture, its named test, the first-use observation, and the replay outcome. Use the commit in the report to reproduce its assertions.
 
-A native row requires a passing result from its named Rust test and the enclosing Python suite. The Cloudflare row uses the Worker contract result. A skipped or unobserved case leaves the run incomplete and the reporter exits nonzero. In CI, the browser and provider job shows the report in its summary. Successful runs also retain both files in the **provider-replay** artifact.
+A native row requires a passing result from its named Rust test and the enclosing Python suite. Cloudflare requires the Worker contract to pass. The 1Password row requires both portal walks and the simulator fault cases to finish. A skipped or unobserved case leaves the run incomplete and the reporter exits nonzero. In CI, the browser and provider job shows the report in its summary. Successful runs also retain both files in the **provider-replay** artifact.
 
 ## Read the result
 
-Look for a Cargo summary with **seven passed** and a final pytest summary with **two passed**. The Cargo run accounts for the first pytest test. The second pytest test exercises Cloudflare.
+Look for a Cargo summary with **seven passed** and a final pytest summary with **three passed**. The three pytest tests cover native providers, the Connect simulator, and the Cloudflare Worker.
 
 | Provider | What a passing run establishes |
 | --- | --- |
@@ -73,7 +75,7 @@ cargo test --locked --manifest-path sdk/Cargo.toml -p veil-vault --test vault ex
 
 ### Single-use replay
 
-The three native browser cases call `check_fill` in `sdk/crates/veil-gym/tests/providers.rs`. Each reads the filled field through a second Chrome connection and checks that another worker step with the same grant returns `Denied::AlreadySpent`. The Cloudflare fixture checks replay inside the isolate after release. [Run both suites](#run-both-suites)
+The three native browser cases call `check_fill` in `sdk/crates/veil-gym/tests/providers.rs`. Each reads the filled field through a second Chrome connection and checks that another worker step with the same grant returns `Denied::AlreadySpent`. The Cloudflare fixture checks replay inside the isolate after release. [Run all local contracts](#run-all-local-contracts)
 
 ## Recover from a failed run
 

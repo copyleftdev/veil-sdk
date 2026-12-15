@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from replay_report import NATIVE_SUITE, WORKER_SUITE, results, suite_outcomes
+from replay_report import CONNECT_SUITE, NATIVE_SUITE, WORKER_SUITE, results, suite_outcomes
 
 
 class ReplayReportTests(unittest.TestCase):
@@ -22,6 +22,16 @@ class ReplayReportTests(unittest.TestCase):
         self.assertEqual(rows[1]["status"], "unconfirmed")
         self.assertEqual(rows[-1]["status"], "failed")
         self.assertTrue(all(row["replay"] is None for row in rows))
+
+    def test_connect_receipt_requires_completed_simulator_walks(self):
+        for status in ("passed", "skipped", "failed", "unobserved"):
+            with self.subTest(status=status):
+                suites = {} if status == "unobserved" else {CONNECT_SUITE: status}
+                connect = next(row for row in results("commit", {}, suites)
+                               if row["provider"] == "1Password Connect")
+                self.assertEqual(connect["status"], status)
+                self.assertEqual(connect["replay"], "AlreadySpent" if status == "passed" else None)
+                self.assertEqual(bool(connect["first_use"]), status == "passed")
 
     def test_skipped_or_absent_worker_is_distinct_from_a_pass(self):
         with tempfile.TemporaryDirectory() as temp:

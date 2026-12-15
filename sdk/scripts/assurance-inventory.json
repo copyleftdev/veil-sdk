@@ -4,6 +4,7 @@
     "aws_pinned_version_to_browser",
     "hashicorp_vault_versions_to_browser",
     "google_versions_to_browser",
+    "test_onepassword_connect_simulator",
     "test_cloudflare_worker_contract"
   ],
   "protocol": [
