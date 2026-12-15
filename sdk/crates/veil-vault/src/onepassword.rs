@@ -157,30 +157,28 @@ mod tests {
     // The simulator returns one HTTP response on loopback. Only this test module
     // substitutes a plain client after the public HTTPS constructor has validated its inputs.
     async fn read_fixture(status: u16, body: Vec<u8>) -> Result<Secret, ProviderError> {
-        use std::io::{BufRead, BufReader, Write};
-        use std::net::TcpListener;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        use tokio::net::TcpListener;
 
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        let server = std::thread::spawn(move || {
-            let (mut socket, _) = listener.accept().unwrap();
-            let mut reader = BufReader::new(&socket);
+        let serve = async {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut reader = BufReader::new(&mut socket);
             let mut line = String::new();
             loop {
                 line.clear();
-                if reader.read_line(&mut line).unwrap() == 0 || line == "\r\n" {
+                if reader.read_line(&mut line).await.unwrap() == 0 || line == "\r\n" {
                     break;
                 }
             }
-            write!(
-                socket,
+            let headers = format!(
                 "HTTP/1.1 {status} Fixture\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                 body.len()
-            )
-            .unwrap();
-            // The reader may stop consuming an oversized response.
-            let _ = socket.write_all(&body);
-        });
+            );
+            socket.write_all(headers.as_bytes()).await.unwrap();
+            let _ = socket.write_all(&body).await;
+        };
         let mut source = OnePasswordConnectSecret::new(
             "https://fixture.invalid",
             Secret::new("fixture-token".into()),
@@ -203,9 +201,12 @@ mod tests {
             .get(format!("http://{addr}/"))
             .build()
             .unwrap();
-        let result = source.read().await;
-        server.join().unwrap();
-        result
+        let mut read = source.read();
+        // An early refusal cancels the server even if it still has response bytes to send.
+        tokio::select! {
+            result = &mut read => result,
+            () = serve => read.await,
+        }
     }
 
     fn item(vault: &str, item: &str) -> Vec<u8> {

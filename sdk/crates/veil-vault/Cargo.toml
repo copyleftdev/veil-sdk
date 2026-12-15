@@ -34,7 +34,7 @@ send_wrapper = { version = "0.6", features = ["futures"], optional = true }
 wasm-bindgen-test = "=0.3.80"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
-tokio = { version = "1", features = ["macros", "rt"] }
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt"] }
 proptest = "1"
 
 [lints]
