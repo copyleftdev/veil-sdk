@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -17,12 +18,16 @@ CRATES = {
     "veil-policy": [],
     "veil-projection": ["--exclude-re", "expecting"],
     "veil-worker": [],
-    "veil-vault": ["--exclude-re", "Drop for Secret"],
+    "veil-vault": ["--features", "onepassword-connect,provider-cli", "--exclude", "**/cloudflare.rs",
+                   "--exclude-re", "Drop for Secret"],
+    "veil-vault-wasm": ["--features", "cloudflare-workers", "--file", "**/cloudflare.rs",
+                        "--cargo-arg=--target=wasm32-unknown-unknown", "--cargo-arg=--test=cloudflare_worker"],
     "veil-adapter-cdp": ["--exclude", "**/ws.rs"],
     "veil-ffi": ["--exclude-re", "veil_abi_version"],
 }
 STATUSES = {"CaughtMutant": "caught", "MissedMutant": "survived",
-            "Unviable": "unviable", "Timeout": "timeout"}
+            "Unviable": "unviable", "Timeout": "timeout",
+            "Failure": "inconclusive", "Success": "inconclusive"}
 
 
 def shards(tier):
@@ -72,10 +77,14 @@ def collect(shard, tier, directory):
         else:
             report["tool"] = "cargo-mutants " + VERSION
             with tempfile.TemporaryDirectory() as temp:
-                result = subprocess.run(["cargo", "mutants", "--package", shard, *CRATES[shard],
+                env = os.environ.copy()
+                package = "veil-vault" if shard == "veil-vault-wasm" else shard
+                if shard == "veil-vault-wasm":
+                    env["CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER"] = "wasm-bindgen-test-runner"
+                result = subprocess.run(["cargo", "mutants", "--package", package, *CRATES[shard],
                                          "--no-shuffle", "--jobs", "1", "--jobserver-tasks", "2",
                                          "--build-timeout", "600", "--timeout", "150", "--cargo-arg=--locked",
-                                         "--output", temp], cwd=ROOT / "sdk", check=False)
+                                         "--output", temp], cwd=ROOT / "sdk", env=env, check=False)
                 raw = Path(temp) / "mutants.out"
                 report["outcomes"] = outcomes(json.loads((raw / "mutants.json").read_text()),
                                               json.loads((raw / "outcomes.json").read_text()))

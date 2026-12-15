@@ -197,7 +197,7 @@ jobs:
       candidate: true
 
   gate:
-    name: SDK and release bundle
+    name: ${{ (github.ref_type == 'tag' || inputs.full_assurance) && 'Release candidate eligibility' || 'SDK and release bundle' }}
     if: always()
     needs: [sdk, gym, protocol, auth, review, docs, proverif, mutation, audits]
     runs-on: ubuntu-24.04
