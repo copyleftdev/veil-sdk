@@ -1512,6 +1512,7 @@ name = "veil-adapter-cdp"
 version = "0.1.3"
 dependencies = [
  "futures-util",
+ "proptest",
  "serde",
  "serde_json",
  "sha2",
@@ -1528,6 +1529,7 @@ dependencies = [
 name = "veil-ffi"
 version = "0.1.3"
 dependencies = [
+ "proptest",
  "serde",
  "serde_json",
  "veil-grant",
