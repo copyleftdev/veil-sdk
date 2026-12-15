@@ -43,6 +43,24 @@ def wait_for_client(command, env):
     pytest.fail(f"{command[0]} failed its readiness check")
 
 
+def aws_cli_image():
+    # The two official registries serve byte-identical Linux/amd64 manifests.
+    arch = subprocess.check_output(["docker","info","--format","{{.Architecture}}"], text=True).strip()
+    digest = "sha256:7637f1a9537dd19b1f74fa69d2000c8affd0a2229a55f493d21a10cb6cbd5f1f"
+    primary = "public.ecr.aws/aws-cli/aws-cli:2.27.41@"
+    if arch not in {"x86_64", "amd64"}:
+        return primary + "sha256:1c2d7a51b1ff4f460bc3f1e1ee46a6cef47c7429ad9089ef99012a95e472a1a5"
+    for name in (primary + digest, "docker.io/amazon/aws-cli:2.27.41@" + digest):
+        for command in (["docker","image","inspect",name], ["docker","pull",name]):
+            try:
+                result = subprocess.run(command, capture_output=True, timeout=120)
+            except subprocess.TimeoutExpired:
+                continue
+            if result.returncode == 0:
+                return name
+    raise RuntimeError("Neither official registry supplied the pinned AWS CLI image")
+
+
 @pytest.fixture
 def provider_env():
     with ExitStack() as stack:
@@ -67,7 +85,7 @@ def provider_env():
                       "none", command=["server", "-dev"],
                       env={"VAULT_DEV_ROOT_TOKEN_ID": vault_root_token, "SKIP_SETCAP": "true"})
         moto = start("motoserver/moto:5.2.7", "none")
-        aws = start("public.ecr.aws/aws-cli/aws-cli:2.27.41", f"container:{moto}",
+        aws = start(aws_cli_image(), f"container:{moto}",
                     entrypoint="/bin/sleep", command=["infinity"], env={
                         "AWS_ENDPOINT_URL_SECRETS_MANAGER": "http://127.0.0.1:5000",
                         "AWS_DEFAULT_REGION": "us-east-1", "AWS_ACCESS_KEY_ID": "fixture",

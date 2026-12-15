@@ -142,7 +142,7 @@ async fn portal_walk() {
             subject.clone(),
             Goal::FreeText("Complete the request".into()),
         )
-        .filling("Password", handle);
+        .filling("Password", handle.clone());
         let result = worker.run(5).await;
         assert_eq!(reads.load(Ordering::Relaxed), usize::from(allowed));
         if allowed {
@@ -152,6 +152,25 @@ async fn portal_walk() {
                 evidence == json!([[expected], expected, "Complete"]),
                 "portal receipt, review, or confirmation differed"
             );
+            let mut spent = worker.into_vault();
+            let retry = veil_grant::Observation {
+                session_subject: subject.clone(),
+                handle: handle.clone(),
+                chosen_field: sink.field.clone(),
+                field_origin: sink.origin.clone(),
+                form_method: sink.method,
+                form_action_origin: sink.action_origin.clone(),
+                page_origin: sink.origin.clone(),
+                page_digest: target.page_digest.clone(),
+                now: 6,
+                consumed: false,
+                sink_verified: true,
+            };
+            assert_eq!(
+                spent.release(&handle, &retry).unwrap_err(),
+                Denied::AlreadySpent
+            );
+            assert_eq!(reads.load(Ordering::Relaxed), 1);
             let transcript = serde_json::to_string(&recorder.0).unwrap();
             for private in [&expected, &neighbor, &setting("VEIL_CONNECT_TOKEN")] {
                 assert!(
