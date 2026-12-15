@@ -148,7 +148,7 @@ The provider identity determines which secret the adapter can read. The grant co
 <div class="run-receipt" markdown="1">
 
 **Local gym run · 12 December 2026**<br>
-Seven native provider tests passed inside the first pytest suite. The second suite passed the Cloudflare Worker contract. [Reproduce this run](run-the-provider-gym.md#run-both-suites)
+Seven native provider tests passed inside the first pytest suite. The second suite passed the Cloudflare Worker contract. The current gym also runs two 1Password Connect simulator walks. [Run all six local adapter contracts](run-the-provider-gym.md#run-all-local-contracts)
 
 </div>
 

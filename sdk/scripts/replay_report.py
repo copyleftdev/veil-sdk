@@ -19,6 +19,7 @@ NATIVE_TESTS = {
     "Google Cloud Secret Manager": ("google_versions_to_browser", "gcloud and local Secret Manager emulator"),
 }
 NATIVE_SUITE = "test_provider_contracts"
+CONNECT_SUITE = "test_onepassword_connect_simulator"
 WORKER_SUITE = "test_cloudflare_worker_contract"
 SOURCE = "https://github.com/copyleftdev/veil-sdk/blob"
 REPRODUCE = "./sdk/scripts/provider_gym.sh"
@@ -69,6 +70,16 @@ def results(commit, native, suites):
                          if status == "passed" else None,
             "replay": "AlreadySpent" if status == "passed" else None,
         })
+    status = suites.get(CONNECT_SUITE, "unobserved")
+    rows.append({
+        "provider": "1Password Connect", "environment": "local Connect simulator with Chromium",
+        "test": CONNECT_SUITE, "assertions": f"{SOURCE}/{commit}/sdk/crates/veil-gym/tests/onepassword.rs",
+        "test_file": f"{SOURCE}/{commit}/sdk/scripts/onepassword_gym.py",
+        "status": status,
+        "first_use": "An independent browser connection verified the portal receipt before and after rotation."
+                     if status == "passed" else None,
+        "replay": "AlreadySpent" if status == "passed" else None,
+    })
     status = suites.get(WORKER_SUITE, "unobserved")
     rows.append({
         "provider": "Cloudflare", "environment": "Miniflare/workerd", "test": WORKER_SUITE,
@@ -101,7 +112,7 @@ def markdown(report):
         lines.append(f"| {row['provider']} · {row['environment']} | {row['status']} | "
                      f"{row['first_use'] or 'Unconfirmed'} | {row['replay'] or 'Unconfirmed'} | "
                      f"{source_link} |")
-    lines.extend(["", "Each row covers a local fixture. Verify hosted identity, permissions, "
+    lines.extend(["", "All six adapters use local fixtures. Hosted deployment is unverified by this run. Verify identity, permissions, "
                   "and deployment settings in your target account.", "",
                   "To repeat the assertions in a fresh clone, install the "
                   "[provider gym prerequisites](https://copyleftdev.github.io/veil-sdk/run-the-provider-gym/#prepare-the-host), "
@@ -126,7 +137,7 @@ def main():
         code, native = run_gym(root, junit)
         cases = results(commit, native, suite_outcomes(junit))
     passed = code == 0 and all(row["status"] == "passed" for row in cases)
-    report = {"schema_version": 1, "rustc": subprocess.check_output(["rustc","--version"],text=True).strip(), "behavior": "single-use-replay", "commit": commit,
+    report = {"schema_version": 1, "rustc": subprocess.check_output(["rustc","--version"],text=True).strip(), "behavior": "single-use-replay", "environment": "local-fixtures", "hosted_qualification": "unverified", "commit": commit,
               "modified_checkout": modified, "started_utc": started, "host": f"{platform.system()} {platform.machine()}",
               "browser": browser, "reproduce": REPRODUCE, "gym_exit_code": code,
               "status": "passed" if passed else "incomplete or failed", "cases": cases}

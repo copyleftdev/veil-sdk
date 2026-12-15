@@ -155,6 +155,11 @@ def test_provider_contracts(provider_env):
                     "--test", "providers", "--", "--ignored"], cwd=SDK, env={**os.environ, **provider_env}, check=True)
 
 
+def test_onepassword_connect_simulator():
+    subprocess.run(["uv", "run", "--locked", "--python", "3.13",
+                    str(SDK / "scripts/onepassword_gym.py")], cwd=SDK, check=True)
+
+
 def test_cloudflare_worker_contract():
     fixture = SDK / "scripts/fixtures/cloudflare"
     build = subprocess.run(["cargo", "build", "--release", "--locked", "--target",
