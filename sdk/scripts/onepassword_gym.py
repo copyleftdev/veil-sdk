@@ -30,9 +30,11 @@ PYTHON_IMAGE = "python:3.14-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc
 
 def run_case(env, name):
     child_env = {k: v for k, v in os.environ.items() if not k.startswith(("OP_", "VEIL_OP_"))}
-    subprocess.run(["cargo", "test", "--locked", "-p", "veil-gym", "--features",
+    completed = subprocess.run(["cargo", "test", "--locked", "-p", "veil-gym", "--features",
                     "onepassword-connect", "--test", "onepassword", name, "--", "--ignored", "--exact"],
-                   cwd=SDK, env={**child_env, **env}, check=True)
+                   cwd=SDK, env={**child_env, **env}, capture_output=True, text=True)
+    if completed.returncode or f"test {name} ... ok" not in completed.stdout:
+        raise RuntimeError(f"1Password adapter case {name} failed or was skipped")
 
 
 def walk(origin, token, vault, item, field, selected, neighbor, trace):
@@ -138,11 +140,19 @@ def simulator(work):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true", help="use dedicated account-backed Connect containers")
+    parser.add_argument("--hosted-report", type=Path)
+    parser.add_argument("--inspect-only", action="store_true")
     args = parser.parse_args()
+    if args.hosted_report:
+        from hosted_onepassword import qualify
+        qualify(args.hosted_report, args.inspect_only)
+        raise SystemExit(0)
+    if args.inspect_only:
+        parser.error("--inspect-only requires --hosted-report")
     with tempfile.TemporaryDirectory(prefix="veil-connect-") as directory:
         make_tls(Path(directory))
         if args.live:
             from onepassword_live import live
-            live(Path(directory), walk, wait_for_tls)
+            live(Path(directory), walk, wait_for_tls, run_case)
         else:
             simulator(Path(directory))

@@ -115,3 +115,27 @@ For an account-backed run, create a dedicated test vault, a read-only Connect to
 The live gym starts the official API and sync containers with a temporary shared volume. It creates one synthetic login upstream, waits for Connect to serve it, rotates its password, and compares the two browser walks. It reports the observed synchronization time, deletes the item it created, and removes the containers, network and volume. Only a successful account-backed run verifies this path against 1Password.
 
 To run it in GitHub Actions, configure a protected environment named `onepassword-gym` with the vault ID as variable `VEIL_OP_TEST_VAULT` and secrets `VEIL_OP_CREDENTIALS_JSON`, `OP_CONNECT_TOKEN`, and `OP_SERVICE_ACCOUNT_TOKEN`. Select **Live 1Password Connect gym** on `main` and run it manually.
+
+### Provider evidence by environment
+
+| Adapter | Checked in core CI | Hosted deployment qualification |
+| --- | --- | --- |
+| HashiCorp Vault KV v2 and OpenBao KV v2 | Disposable servers, real CLI reads, grant replay and an independent Chromium receipt | Customer-operated deployments require their own identity, policy and transport checks. |
+| AWS Secrets Manager | CLI against a local Secrets Manager emulator, including pinned versions and browser delivery | Unverified on a hosted account. A dedicated account, region, cost limit and short-lived identity must be approved before a live run. |
+| Google Cloud Secret Manager | CLI against an emulator, version selection, failed reads and browser delivery | Unverified on a hosted project. Approve the project, location, billing limit and scoped identity before a live run. |
+| Cloudflare Workers | Miniflare/workerd runs the deployment secret and Secrets Store binding contracts | Unverified on hosted Workers. Deployment secrets and account-level Secrets Store bindings require separate qualification. |
+| 1Password Connect | Vendor-schema simulator, two portal walks and fault fixtures | Unverified until the manual workflow emits a passing account-backed report for the revision being deployed. |
+
+The protected `onepassword-gym` environment is restricted to the main branch. A reviewer authorizes each deployment. The workflow serializes runs, limits each to 20 minutes, and uses one synthetic item in a dedicated test vault. Its separate service-account credential can manage test items; the Connect token only needs read access. The job compares browser receipts across first use and rotation, refuses replay and checks an invalid token and a missing field. Reports contain the revision, workflow run, environment, fixed case names and a pass, fail or skip status. A skipped report supplies no account evidence. Fork PRs use the simulator.
+
+Before and after each run the harness inventories active canary items. It deletes only its own randomly named item, including when an upstream create returned an ambiguous result. A terminated runner can leave an orphan after its cleanup stops. Use the workflow's **inspect only** option, review the dedicated vault and remove confirmed leftovers before another run. Hosted checks qualify a specific deployment independently of SDK release eligibility.
+
+Approved AWS and Google deployment operators can run `sdk/scripts/hosted_cloud.py` from a Linux checkout with Chromium, Rust and the official provider CLI. Use three distinct short-lived identities in the dedicated account: a manager limited to test resources, a reader, and an identity denied access. Supply AWS CLI profile names or Google service account addresses. The manager needs inventory access to check for orphans. The GCP fixture creates one user-managed secret replicated in the specified region. The AWS fixture requests a seven-day recovery window on deletion. AWS documents that secrets marked for deletion are inaccessible and incur no charge. [AWS deletion semantics](https://docs.aws.amazon.com/secretsmanager/latest/userguide/manage_delete-secret.html)
+
+```sh
+VEIL_CHROME=/path/to/chromium python3 sdk/scripts/hosted_cloud.py "$provider" \
+  --account "$dedicated_account_or_project" --region "$approved_region" \
+  --manager "$manager" --reader "$reader" --denied "$denied" --report qualification.json
+```
+
+Set a budget and run deadline in the account or job before provisioning. A run creates at most one secret and two versions. It checks the first browser write, pinned and current selection after rotation, denied access, a missing version and single-use replay. The report contains case outcomes and counts. Add `--inspect-only` to check active leftovers without creating a resource. Abrupt job or account loss requires an independent orphan check. Cloudflare qualification still requires a dedicated Workers deployment with approved deployment-secret and Secrets Store bindings.
