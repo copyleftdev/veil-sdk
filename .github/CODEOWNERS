@@ -1,0 +1,7 @@
+/.github/ @copyleftdev
+/sdk/scripts/ @copyleftdev
+/sdk/deployment/ @copyleftdev
+/sdk/gateway/ @copyleftdev
+/sdk/crates/ @copyleftdev
+/sdk/bindings/ @copyleftdev
+/sdk/models/ @copyleftdev

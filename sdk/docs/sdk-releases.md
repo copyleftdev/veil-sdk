@@ -138,3 +138,13 @@ python3 -c 'import veil; print(veil.abi_version())'
 ```
 
 The example prints `1` for ABI version 1. Open the bundled `README.md` to run a field classification from your application directory in Python or compile `examples/classify.c` against the same library. C headers live under `include/`. The shared library sits beside the Python wrapper under `veil/`. The wrapper finds the library there automatically.
+
+## Repository enforcement and recovery
+
+The main ruleset requires a pull request, successful checks from GitHub Actions on the up-to-date integration, and clean results under the configured CodeQL, zizmor and OSV alert thresholds. The required check names and GitHub App IDs are recorded in `.github/policy/main.json`. The SDK aggregate runs even after an upstream failure and verifies its named prerequisites. The full tag gate uses a separate status name. CODEOWNERS routes changes to workflows, model files, verification scripts, runtime code and bindings to the project owner. The repository has a single maintainer. PR review is visible, with zero independent approvals required. Main has no bypass actors.
+
+The separate tag ruleset covers creation, updates and deletion of `v*` tags. Repository administrators hold its release authority. That exception applies to the tag pattern; it grants no exemption on main. The policy inventory includes inherited active rulesets and checks for overlapping legacy main protection.
+
+The daily read-only audit compares the live inventory, ref patterns, required checks, integration IDs, review parameters, scanning thresholds and tag restrictions to the reviewed snapshots. GitHub hides bypass actors from ordinary readers. A privileged inspection records the ruleset's update timestamp after verifying the complete actor list. A changed timestamp fails the public audit until a maintainer inspects the new version. Treat inspection errors as a failed audit. Run `python3 sdk/scripts/repository_policy.py` to reproduce it.
+
+For intentional changes, validate the proposed rules on a disposable branch first. Inspect the ruleset history and legacy protection with repository administration read access. Compare the live rules to the proposed snapshots. Run `python3 sdk/scripts/repository_policy.py --record` only after the privileged comparison passes and submit the changed snapshot and inspection record for review. To recover from unintended drift, restore the reviewed configuration using repository administration authority, record the inspection, and rerun the workflow. Handle any emergency change through the same retrospective review.
