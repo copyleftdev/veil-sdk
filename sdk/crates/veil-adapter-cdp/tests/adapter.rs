@@ -19,6 +19,7 @@ struct MockCdp {
     measure: serde_json::Value,
     act: serde_json::Value,
     probe: serde_json::Value,
+    matches_field: bool,
     egress: serde_json::Value,
 }
 
@@ -28,6 +29,8 @@ impl Cdp for MockCdp {
         self.evals.lock().unwrap().push(expression.clone());
         Ok(if expression.starts_with(&OBSERVE_JS[..40]) {
             self.observe.clone()
+        } else if expression.starts_with("Boolean((") {
+            self.matches_field.into()
         } else if expression.contains("dynamic sink probe: read") {
             self.probe.clone()
         } else if expression.contains("dynamic sink probe") {
@@ -154,10 +157,21 @@ async fn execute_fill_runs_the_act_script_and_reads_ok() {
 
 #[tokio::test]
 async fn execute_surfaces_a_failed_action() {
-    let mut cdp = MockCdp::default();
-    cdp.act = serde_json::json!({"ok": false, "reason": "stale handle"});
-    let mut a = CdpAdapter::attach(cdp).await.unwrap();
-    assert!(a.execute(&Action::Click { handle: 9 }).await.is_err());
+    for (reason, expected) in [
+        ("stale handle", "stale handle"),
+        ("unknown op", "unknown op"),
+        ("fixture-private-detail", "<redacted>"),
+    ] {
+        let cdp = MockCdp {
+            act: serde_json::json!({"ok": false, "reason": reason}),
+            ..MockCdp::default()
+        };
+        let mut adapter = CdpAdapter::attach(cdp).await.unwrap();
+        assert!(matches!(
+            adapter.execute(&Action::Click { handle: 9 }).await,
+            Err(CdpError::BadResult { what: "action result", value }) if value == expected
+        ));
+    }
 }
 
 #[tokio::test]
@@ -368,4 +382,102 @@ async fn malformed_results_keep_operation_context_without_page_data() {
             );
         }
     }
+}
+
+const LOGIN_URL: &str = "https://portal.example/login";
+const PROBE_ID: &str = r#"fixture-"session"\one"#;
+
+async fn observed_field(matches_field: bool, verdict: &str) -> CdpAdapter<MockCdp> {
+    let cdp = MockCdp {
+        observe: serde_json::json!({"documentId":"doc-1","elements":[]}),
+        measure: serde_json::json!({
+            "found":true, "page_url":LOGIN_URL, "probe_id":PROBE_ID,
+            "sink_verified":false
+        }),
+        probe: serde_json::json!({
+            "verdict":verdict, "origin":"https://portal.example",
+            "method":"post", "current_url":LOGIN_URL
+        }),
+        act: serde_json::json!({"ok":true}),
+        matches_field,
+        ..MockCdp::default()
+    };
+    let mut adapter = CdpAdapter::attach(cdp)
+        .await
+        .unwrap()
+        .with_dynamic_sink(true);
+    adapter.observe().await.unwrap();
+    adapter
+}
+
+fn fill_field(handle: u32) -> Action {
+    Action::Fill {
+        handle,
+        value: "fixture-value".into(),
+    }
+}
+
+#[tokio::test]
+async fn verified_probe_binds_one_fill_to_the_observed_handle() {
+    let mut adapter = observed_field(true, "verified").await;
+    assert!(
+        adapter
+            .measure_fill(7, "Email")
+            .await
+            .unwrap()
+            .sink_verified
+    );
+    adapter.execute(&fill_field(7)).await.unwrap();
+    assert!(matches!(
+        adapter.execute(&fill_field(7)).await,
+        Err(CdpError::FieldChanged)
+    ));
+
+    adapter.measure_fill(7, "Email").await.unwrap();
+    assert!(matches!(
+        adapter.execute(&fill_field(8)).await,
+        Err(CdpError::FieldChanged)
+    ));
+    let cdp = adapter.into_inner();
+    assert!(cdp.navs.lock().unwrap().is_empty());
+    let evals = cdp.evals.lock().unwrap();
+    let read = evals
+        .iter()
+        .find(|js| js.contains("dynamic sink probe: read"))
+        .unwrap();
+    assert!(read.contains(&serde_json::to_string(PROBE_ID).unwrap()));
+    assert!(read.contains(&serde_json::to_string(LOGIN_URL).unwrap()));
+    assert_eq!(
+        evals
+            .iter()
+            .filter(|js| js.contains("fixture-value"))
+            .count(),
+        1
+    );
+}
+
+#[tokio::test]
+async fn a_changed_field_or_an_unverified_sink_prevents_a_bound_fill() {
+    let mut adapter = observed_field(false, "verified").await;
+    assert!(matches!(
+        adapter.measure_fill(7, "Email").await,
+        Err(CdpError::FieldChanged)
+    ));
+    assert!(matches!(
+        adapter.execute(&fill_field(7)).await,
+        Err(CdpError::FieldChanged)
+    ));
+
+    let mut adapter = observed_field(true, "unprovable").await;
+    assert!(
+        !adapter
+            .measure_fill(7, "Email")
+            .await
+            .unwrap()
+            .sink_verified
+    );
+    assert!(matches!(
+        adapter.execute(&fill_field(7)).await,
+        Err(CdpError::FieldChanged)
+    ));
 }

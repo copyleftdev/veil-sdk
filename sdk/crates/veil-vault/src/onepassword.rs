@@ -151,6 +151,102 @@ impl SecretSource for OnePasswordConnectSecret {
 mod tests {
     use super::*;
 
+    const VAULT: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const ITEM: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+    // The simulator returns one HTTP response on loopback. Only this test module
+    // substitutes a plain client after the public HTTPS constructor has validated its inputs.
+    async fn read_fixture(status: u16, body: Vec<u8>) -> Result<Secret, ProviderError> {
+        use std::io::{BufRead, BufReader, Write};
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(&socket);
+            let mut line = String::new();
+            loop {
+                line.clear();
+                if reader.read_line(&mut line).unwrap() == 0 || line == "\r\n" {
+                    break;
+                }
+            }
+            write!(
+                socket,
+                "HTTP/1.1 {status} Fixture\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            )
+            .unwrap();
+            // The reader may stop consuming an oversized response.
+            let _ = socket.write_all(&body);
+        });
+        let mut source = OnePasswordConnectSecret::new(
+            "https://fixture.invalid",
+            Secret::new("fixture-token".into()),
+            VAULT,
+            ITEM,
+            "chosen",
+        )
+        .unwrap();
+        assert_eq!(
+            format!("{source:?}"),
+            "OnePasswordConnectSecret(<redacted>)"
+        );
+        source.client = Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_secs(5))
+            .build()
+            .unwrap();
+        source.request = source
+            .client
+            .get(format!("http://{addr}/"))
+            .build()
+            .unwrap();
+        let result = source.read().await;
+        server.join().unwrap();
+        result
+    }
+
+    fn item(vault: &str, item: &str) -> Vec<u8> {
+        serde_json::to_vec(&serde_json::json!({
+            "id":item, "vault":{"id":vault}, "fields":[
+                {"id":"decoy","value":"other"}, {"id":"chosen","value":"fixture-value"}
+            ]
+        }))
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn connect_requires_ok_and_both_item_identifiers() {
+        for (status, vault, id, expected) in [
+            (200, VAULT, ITEM, Ok("fixture-value")),
+            (201, VAULT, ITEM, Err(ProviderError::Unavailable)),
+            (200, ITEM, ITEM, Err(ProviderError::InvalidValue)),
+            (200, VAULT, VAULT, Err(ProviderError::InvalidValue)),
+        ] {
+            let result = read_fixture(status, item(vault, id)).await;
+            assert_eq!(
+                result.as_ref().map(Secret::expose).map_err(|e| *e),
+                expected
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn connect_accepts_eight_mib_and_refuses_one_more_byte() {
+        for size in [8_388_608, 8_388_609] {
+            let mut body = item(VAULT, ITEM);
+            body.resize(size, b' ');
+            let result = read_fixture(200, body).await;
+            if size == 8_388_608 {
+                assert_eq!(result.unwrap().expose(), "fixture-value");
+            } else {
+                assert_eq!(result.unwrap_err(), ProviderError::InvalidValue);
+            }
+        }
+    }
+
     #[test]
     fn reject_insecure_or_ambiguous_configuration() {
         let id = "a".repeat(26);

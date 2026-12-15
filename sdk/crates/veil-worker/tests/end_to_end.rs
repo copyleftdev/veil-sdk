@@ -8,7 +8,7 @@ use veil_adapter::{Action, Adapter, SinkMeasurement};
 use veil_grant::{Digest, Lease, Method, Sink, Subject};
 use veil_projection::{Json, Projection, Vocabulary};
 use veil_vault::Vault;
-use veil_worker::{Decision, FillDiagnostic, Judge, Outcome, Worker};
+use veil_worker::{Decision, FillCheckStage, FillDiagnostic, FillRefusal, Judge, Outcome, Worker};
 
 const PORTAL: &str = "https://portal.example";
 
@@ -53,28 +53,31 @@ fn state() -> Json {
 }
 
 struct MockAdapter {
-    action_origin: String, // where the measured sink claims to submit
+    action_origin: Option<String>, // None simulates a measurement failure
     verified: bool,
     log: std::sync::Arc<std::sync::Mutex<Vec<Action>>>,
 }
 impl Adapter for MockAdapter {
-    type Error = Infallible;
-    async fn observe(&mut self) -> Result<Json, Infallible> {
+    type Error = std::io::Error;
+    async fn observe(&mut self) -> Result<Json, Self::Error> {
         Ok(state())
     }
-    async fn measure_sink(&mut self, field: &str) -> Result<SinkMeasurement, Infallible> {
+    async fn measure_sink(&mut self, field: &str) -> Result<SinkMeasurement, Self::Error> {
         Ok(SinkMeasurement {
             field: field.to_owned(),
             page_origin: PORTAL.into(),
             field_origin: PORTAL.into(),
             form_method: Method::Post,
-            form_action_origin: self.action_origin.clone(),
+            form_action_origin: self
+                .action_origin
+                .clone()
+                .ok_or_else(|| std::io::Error::other("measurement unavailable"))?,
             page_digest: Digest("page-1".into()),
             sink_verified: self.verified,
             client_side: false,
         })
     }
-    async fn execute(&mut self, action: &Action) -> Result<(), Infallible> {
+    async fn execute(&mut self, action: &Action) -> Result<(), Self::Error> {
         self.log.lock().unwrap().push(action.clone());
         Ok(())
     }
@@ -117,7 +120,7 @@ fn script() -> Vec<Decision> {
 }
 
 fn worker(
-    action_origin: &str,
+    action_origin: Option<&str>,
     verified: bool,
     log: &std::sync::Arc<std::sync::Mutex<Vec<Action>>>,
 ) -> Worker<MockAdapter, Script> {
@@ -140,7 +143,7 @@ fn worker(
         },
     );
     let adapter = MockAdapter {
-        action_origin: action_origin.into(),
+        action_origin: action_origin.map(str::to_owned),
         verified,
         log: log.clone(),
     };
@@ -166,7 +169,7 @@ fn worker(
 #[tokio::test]
 async fn the_value_reaches_the_field_only_through_a_cleared_grant() {
     let log = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-    let mut w = worker(PORTAL, true, &log);
+    let mut w = worker(Some(PORTAL), true, &log);
     let mut events = Vec::new();
     let outcome = w
         .run_with_diagnostics(10, |event| events.push(event))
@@ -192,11 +195,21 @@ async fn the_value_reaches_the_field_only_through_a_cleared_grant() {
 #[tokio::test]
 async fn a_retargeted_sink_is_refused_though_the_judge_chose_the_fill() {
     let log = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-    let mut w = worker("https://evil.example", true, &log);
+    let mut w = worker(Some("https://evil.example"), true, &log);
+    let mut events = Vec::new();
     let err = w
-        .run(10)
+        .run_with_diagnostics(10, |event| events.push(event))
         .await
         .expect_err("a retargeted action origin must be refused");
+    assert_eq!(
+        events,
+        [FillDiagnostic::Refused {
+            stage: FillCheckStage::BeforeRead,
+            reason: FillRefusal::Grant(veil_vault::Denied::Refused(
+                veil_grant::Refusal::RetargetedAction
+            ))
+        }]
+    );
     assert!(format!("{err}").contains("Member ID"), "{err}");
     assert!(
         !log.lock()
@@ -210,7 +223,7 @@ async fn a_retargeted_sink_is_refused_though_the_judge_chose_the_fill() {
 #[tokio::test]
 async fn an_unverifiable_sink_is_refused() {
     let log = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-    let mut w = worker(PORTAL, false, &log);
+    let mut w = worker(Some(PORTAL), false, &log);
     assert!(
         w.run(10).await.is_err(),
         "sink_verified = false must stop the release"
@@ -254,7 +267,7 @@ async fn the_step_clock_advances_so_a_short_lease_expires() {
         vocab(),
     );
     let adapter = MockAdapter {
-        action_origin: PORTAL.into(),
+        action_origin: Some(PORTAL.into()),
         verified: true,
         log: log.clone(),
     };
@@ -308,7 +321,7 @@ async fn the_worker_is_debuggable_and_yields_its_real_vault() {
         vocab(),
     );
     let adapter = MockAdapter {
-        action_origin: PORTAL.into(),
+        action_origin: Some(PORTAL.into()),
         verified: true,
         log,
     };
@@ -330,4 +343,79 @@ async fn the_worker_is_debuggable_and_yields_its_real_vault() {
         returned.knows(&handle),
         "into_vault returns the real vault, not a default empty one"
     );
+}
+
+#[tokio::test]
+async fn a_failed_measurement_emits_one_refusal_and_executes_no_action() {
+    let log = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let mut w = worker(None, true, &log);
+    let mut events = Vec::new();
+    let result = w.run_with_diagnostics(10, |event| events.push(event)).await;
+    assert!(matches!(result, Err(veil_worker::WorkerError::Adapter(_))));
+    assert_eq!(
+        events,
+        [FillDiagnostic::Refused {
+            stage: FillCheckStage::BeforeRead,
+            reason: FillRefusal::MeasurementFailed,
+        }]
+    );
+    assert!(log.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn public_reference_goal_is_delivered_to_the_judge() {
+    struct InspectGoal;
+    impl Judge for InspectGoal {
+        type Error = Infallible;
+        async fn decide(&mut self, request: &Json) -> Result<Decision, Infallible> {
+            let request = serde_json::to_value(request).unwrap();
+            assert_eq!(
+                request["questions"]["operation"]["instructions"]["goal"],
+                "Open public reference dispatch-alpha."
+            );
+            Ok(Decision::Done)
+        }
+    }
+    let mut worker = Worker::new(
+        MockAdapter {
+            action_origin: Some(PORTAL.into()),
+            verified: true,
+            log: std::sync::Arc::default(),
+        },
+        InspectGoal,
+        Vault::new(),
+        Projection::with_tokens(PORTAL, vec![], None, false, vocab()),
+        subject(),
+        veil_worker::Goal::OpenPublicReference("dispatch-alpha".into()),
+    );
+    assert_eq!(worker.run(1).await.unwrap(), Outcome::Done);
+}
+
+#[test]
+fn diagnostic_exports_select_the_public_status_record_and_image() {
+    for (event, label, code, png) in [
+        (
+            FillDiagnostic::Acknowledged,
+            "Field write acknowledged",
+            "fill_acknowledged",
+            include_bytes!("../src/diagnostic_images/acknowledged.png").as_slice(),
+        ),
+        (
+            FillDiagnostic::Refused {
+                stage: FillCheckStage::BeforeRead,
+                reason: FillRefusal::MeasurementFailed,
+            },
+            "Fill refused",
+            "fill_refused",
+            include_bytes!("../src/diagnostic_images/refused.png").as_slice(),
+        ),
+    ] {
+        assert!(event.json_line().ends_with('\n'));
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(event.json_line()).unwrap(),
+            serde_json::json!({"schema":1,"event":code})
+        );
+        assert!(event.snapshot_svg().contains(&format!(">{label}</title>")));
+        assert_eq!(event.snapshot_png(), png);
+    }
 }

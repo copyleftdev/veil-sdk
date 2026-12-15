@@ -163,3 +163,26 @@ impl SecretSource for GcpSecret {
         })
     }
 }
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn cli_output_requires_success_valid_json_and_a_string_secret() {
+        for (script, expected) in [
+            (r#"printf '%s' '"fixture"'"#, Ok("fixture")),
+            (
+                r#"printf '%s' '"fixture"'; exit 1"#,
+                Err(ProviderError::Unavailable),
+            ),
+            ("printf invalid", Err(ProviderError::InvalidValue)),
+            ("printf null", Err(ProviderError::InvalidValue)),
+        ] {
+            let mut cmd = Command::new("sh");
+            cmd.args(["-c", script]);
+            let value = read_json(cmd).await.and_then(string);
+            assert_eq!(value.as_ref().map(Secret::expose).map_err(|e| *e), expected);
+        }
+    }
+}

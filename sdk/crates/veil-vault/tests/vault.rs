@@ -230,3 +230,14 @@ async fn external_release_authorizes_on_both_sides_of_the_read() {
 
 #[path = "vault/release_boundaries.rs"]
 mod release_boundaries;
+
+#[test]
+fn custody_debug_is_redacted_and_explicit_transfer_preserves_the_value() {
+    let value = "fixture-value-with-spaces 🔑";
+    let mut vault = Vault::new();
+    register(&mut vault, value);
+    let diagnostic = format!("{vault:?}");
+    assert!(diagnostic.contains("Stored(<redacted>)"));
+    assert!(!diagnostic.contains(value));
+    assert_eq!(Secret::new(value.into()).into_plaintext(), value);
+}
