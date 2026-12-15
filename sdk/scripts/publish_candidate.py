@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import sys
 
 REPO = "copyleftdev/veil-sdk"
 WORKFLOW = ".github/workflows/sdk.yml"
@@ -32,7 +33,7 @@ def require_run(run, commit, tag, now):
 
 def assets(release, tag):
     names = {f"veil-ffi-{tag[1:]}-x86_64-unknown-linux-gnu.tar.gz", "SHA256SUMS",
-             "provider-replay.json", "provider-replay.md"}
+             "provider-replay.json", "provider-replay.md", "assurance-manifest.json", "assurance-evidence.json", "assurance-summary.md"}
     entries = release["assets"]
     if (release["tag_name"] != tag or release["draft"] is not True or
             len(entries) != len(names) or {a["name"] for a in entries} != names):
@@ -72,6 +73,10 @@ def main():
                               "--signer-workflow", f"{REPO}/{WORKFLOW}", "--source-ref", f"refs/tags/{tag}",
                               "--source-digest", commit, "--deny-self-hosted-runners", "--format", "json")
             verify_attestation(json.loads(attestations), args.run_id)
+        subprocess.run([sys.executable, str(Path(__file__).with_name("assurance_manifest.py")), "verify",
+                        temp, tag, commit, str(args.run_id)], check=True)
+        if json.loads((Path(temp) / "assurance-manifest.json").read_text())["source_ref"] != f"refs/tags/{tag}":
+            raise ValueError("manifest source is not the release tag")
     require_run(api(f"actions/runs/{args.run_id}"), commit, tag, dt.datetime.now(dt.timezone.utc))
     if api(f"commits/refs/tags/{tag}")["sha"] != commit:
         raise ValueError("release tag moved")

@@ -138,3 +138,22 @@ python3 -c 'import veil; print(veil.abi_version())'
 ```
 
 The example prints `1` for ABI version 1. Open the bundled `README.md` to run a field classification from your application directory in Python or compile `examples/classify.c` against the same library. C headers live under `include/`. The shared library sits beside the Python wrapper under `veil/`. The wrapper finds the library there automatically.
+
+## Verify the release assurance manifest
+
+Download all assets for the version. The versioned `assurance-manifest.json` records the tested commit, workflow run and attempt, source ref, checkout state, runtime versions, case inventories and SHA-256 digests. The signed evidence file holds the individual case outcomes, mutation identities, formal verdicts, projection seeds and bounded browser and MCP receipts. The accompanying Markdown summary names the scope and remaining deployment assumptions. Hosted credentials are outside the local provider campaign.
+
+Start from a tag and commit you trust. From a checkout of that revision, verify every asset's GitHub attestation against the protected tag and SDK workflow, then reconstruct the manifest from the downloaded bytes. Set `tag`, `commit`, and `run` to the expected release values. The verifier and its inventory use only Python 3.11 or newer.
+
+```sh
+repo=copyleftdev/veil-sdk
+mkdir downloads
+gh release download "$tag" --repo "$repo" --dir downloads
+for asset in downloads/*; do
+  gh attestation verify "$asset" --repo "$repo" --signer-workflow "$repo/.github/workflows/sdk.yml" \
+    --source-ref "refs/tags/$tag" --source-digest "$commit" --deny-self-hosted-runners || exit 1
+done
+python3 sdk/scripts/assurance_manifest.py verify downloads "$tag" "$commit" "$run"
+```
+
+A full tagless rehearsal exercises assembly, reconstruction and rejection of damaged evidence using the same suite inventories. The protected-tag path signs the assurance files along with the SDK bytes. Older releases retain the evidence originally attached to their tags.

@@ -126,7 +126,7 @@ def main():
         code, native = run_gym(root, junit)
         cases = results(commit, native, suite_outcomes(junit))
     passed = code == 0 and all(row["status"] == "passed" for row in cases)
-    report = {"schema_version": 1, "behavior": "single-use-replay", "commit": commit,
+    report = {"schema_version": 1, "rustc": subprocess.check_output(["rustc","--version"],text=True).strip(), "behavior": "single-use-replay", "commit": commit,
               "modified_checkout": modified, "started_utc": started, "host": f"{platform.system()} {platform.machine()}",
               "browser": browser, "reproduce": REPRODUCE, "gym_exit_code": code,
               "status": "passed" if passed else "incomplete or failed", "cases": cases}

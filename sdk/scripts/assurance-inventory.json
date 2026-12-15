@@ -1,0 +1,96 @@
+{
+  "providers": [
+    "openbao_pinned_version_to_browser",
+    "aws_pinned_version_to_browser",
+    "hashicorp_vault_versions_to_browser",
+    "google_versions_to_browser",
+    "test_cloudflare_worker_contract"
+  ],
+  "protocol": [
+    "approved",
+    "unknown-handle",
+    "tenant-changed",
+    "endpoint-changed",
+    "response-policy-changed",
+    "vault-reference-changed",
+    "expiry-boundary",
+    "duplicate-in-flight",
+    "redirect",
+    "upstream-503",
+    "malformed-json",
+    "private-status",
+    "lost-response",
+    "vault-read-retry",
+    "trusted-https",
+    "untrusted-certificate",
+    "expiry-during-vault-read",
+    "second-tool-contract"
+  ],
+  "auth": [
+    "http-basic-challenge",
+    "api-key-rotation",
+    "mutual-tls-client-certificate",
+    "browser-password-totp-pkce",
+    "browser-session-continuity",
+    "saml-signed-sso",
+    "device-authorization",
+    "device-consent-denied",
+    "passkey-user-verification",
+    "browser-session-cleared",
+    "refresh-rotation",
+    "workload-token-expiry",
+    "gateway-authorized-bearer",
+    "gateway-during-issuer-outage",
+    "gateway-after-session-revocation"
+  ],
+  "review-browser": [
+    "authorized",
+    "form-changed-before-read",
+    "form-changed-during-read"
+  ],
+  "review-gateway": [
+    "ordinary-return",
+    "after-provider-read",
+    "after-commit-before-send",
+    "after-http-return"
+  ],
+  "review-clock": [
+    "just-before-expiry",
+    "at-expiry",
+    "past-expiry",
+    "expires-during-read",
+    "wall-rolls-back-during-read",
+    "wall-jumps-forward",
+    "concurrent-before-expiry"
+  ],
+  "mutations": {
+    "browser": "1e6df30a6550511ef18f3b6d7eb4c6ec5d803f3316e1026097145a0f8830d4dd",
+    "veil-adapter-cdp": "ea6b3ff27407848e40cc723b03f18fd1918e44b2fd91b46d8bc6788bad6c418c",
+    "veil-ffi": "c4e9e15fb40bb4abb984dcf10001322bfbb0c45420f7008437d9d2e32e6e5e1c",
+    "veil-grant": "162cabf13188c4686c80abe4eb334ed6df144b4980c756a54bfbaa1a68742a3c",
+    "veil-policy": "fdffa99c5a0a4f4f628d7fdf42197c279194752d0d6864b9911711177c29cfb6",
+    "veil-projection": "64e0b14d0262ca4cfd80506e66baddc9b1709b36b75bdd62ad50adb156398be4",
+    "veil-vault": "9204fb00f6078cd5f3c3eb14b5b20d957db2a0dacce990d5425a7c494353776a",
+    "veil-vault-wasm": "119d1923406aeaa88db9d7fa1722f452bcc2661efce442ed900a27393b7e8cbc",
+    "veil-worker": "fa01ae2055615f205ec9a281a80570d14879046f6462d0f6b46ee23e39e8047e"
+  },
+  "formal": {
+    "gateway-grant.pv": [
+      "RESULT not attacker(account[]) is true.",
+      "RESULT not attacker(bearer[]) is true.",
+      "RESULT inj-event(dispatched(h_1,s_1,c_1)) ==> inj-event(issued(h_1,s_1,c_1)) is true.",
+      "RESULT not event(completed) is false."
+    ],
+    "private-outputs.pv": [
+      "RESULT Observational equivalence is true."
+    ]
+  },
+  "security": {
+    "codeql/rust": "passed",
+    "codeql/python": "passed",
+    "codeql/javascript-typescript": "passed",
+    "codeql/actions": "passed",
+    "zizmor": "passed",
+    "osv-full": "passed"
+  }
+}
