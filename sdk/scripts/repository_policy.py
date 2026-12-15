@@ -1,5 +1,6 @@
 """Compare all effective rulesets with the approved policy and detect legacy protection."""
 import argparse
+from datetime import datetime
 import json
 from pathlib import Path
 import subprocess
@@ -46,12 +47,19 @@ def canonical(value):
     return value
 
 
+def revision_time(record):
+    timestamp = datetime.fromisoformat(record["updated_at"].replace("Z", "+00:00"))
+    if timestamp.tzinfo is None:
+        raise ValueError("Ruleset revision timestamp must include a time zone")
+    return timestamp
+
+
 def verify(expected, actual, receipt):
     for key in expected:
         if key == "bypass_actors" and key not in actual:
             # GitHub hides this field from public readers. Bind the privileged audit
             # to the exact ruleset update timestamp exposed to read-only consumers.
-            if receipt.get("updated_at") != actual.get("updated_at") or not receipt.get("updated_at"):
+            if revision_time(receipt) != revision_time(actual):
                 raise ValueError(f"{actual['name']}: re-audit hidden bypass actors with administration read access")
         elif canonical(expected[key]) != canonical(actual.get(key)):
             raise ValueError(f"{actual['name']}: policy differs in {key}")
