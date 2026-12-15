@@ -258,6 +258,14 @@ cargo test --locked -p veil-gym --test credential_discovery
 cargo test --locked -p veil-gym --features browser --test browser form_contract
 ```
 
+### A browser-external destination policy for loopback deployments
+
+The optional Linux profile starts a browser runner in a fresh network namespace with only loopback. Before any browser starts, the trusted launcher installs an nftables output policy with two approved IPv4 TCP destinations. Port 18101 hosts the application that may receive the authorized form value. Port 18102 hosts explicitly permitted public traffic. The policy then starts the runner as the invoking user with no capabilities. Setup failure stops the launch. This works at the IP layer outside the document and survives page navigation and browser restarts within that namespace. [Linux network namespace reference](https://man7.org/linux/man-pages/man7/network_namespaces.7.html)
+
+The CI fixture uses a different listening port as an independent witness for refused requests. Across two fresh Chromium sessions it checks the exact form body at the application, successful public fetches from a page and a service worker, a redirect from the approved application to the refused port, direct navigation, and an independent UDP receiver. The evidence contains counts and outcomes. Review the [launcher and kernel policy](https://github.com/copyleftdev/veil-sdk/tree/main/sdk/deployment/loopback-egress) and the [profile workflow](https://github.com/copyleftdev/veil-sdk/blob/main/.github/workflows/external-egress.yml) for the executable contract.
+
+This profile trusts the host kernel, launcher, runner and listeners. Only trusted services may bind the permitted ports. The public endpoint is an allowed recipient of traffic and must enforce its own data policy. The kernel rule has no knowledge of HTTP paths or request contents. The SDK's grant check still controls the initial handoff. A legitimate recipient can retain plaintext. Files, screenshots, logs, filesystem Unix sockets, inherited external connections and host-side agents are outside this IP policy. Launch without inherited network descriptors or external debugging connections. Remote DNS, internet HTTPS and arbitrary cloud endpoints require a separately qualified deployment.
+
 ### Replaying paired histories
 
 The projection history campaign compares every model-visible request across two runs with different synthetic values, lengths and Unicode representations. Histories join up to two parents, feed up to three later nodes, clear an observation, replay past values and switch the session's tenant vocabulary. Public queue labels must remain visible. Two deliberately damaged outputs check that the oracle detects a leaked value and a lost public label. This bounded synthetic campaign complements the 100,000-node Rust cascade.
