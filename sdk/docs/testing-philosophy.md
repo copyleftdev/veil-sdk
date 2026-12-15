@@ -257,3 +257,16 @@ The projection tests pair ordinary interaction state with private synthetic valu
 cargo test --locked -p veil-gym --test credential_discovery
 cargo test --locked -p veil-gym --features browser --test browser form_contract
 ```
+
+### Replaying paired histories
+
+The projection history campaign compares every model-visible request across two runs with different synthetic values, lengths and Unicode representations. Histories join up to two parents, feed up to three later nodes, clear an observation, replay past values and switch the session's tenant vocabulary. Public queue labels must remain visible. Two deliberately damaged outputs check that the oracle detects a leaked value and a lost public label. This bounded synthetic campaign complements the 100,000-node Rust cascade.
+
+Every PR exercises a fixed case, two saved seeds and a newly generated pair of histories. The weekly job adds sixteen 512-node histories. Its JSON records the source revision, generator version, seed, topology, size and outcome per case. Before evaluating a case the runner saves its exact history. On an oracle failure it removes groups of nodes, then single nodes, retaining a smaller history that triggers the same finding. Replay the retained artifact against the recorded revision:
+
+```sh
+cargo build --locked --release --manifest-path sdk/Cargo.toml -p veil-ffi
+VEIL_FFI_LIB="$PWD/sdk/target/release/libveil_ffi.so" python3 sdk/scripts/cascade_histories.py --replay projection.json --report replay.json
+```
+
+Chromium runs four bounded schedules in pairs across fresh browser processes. The browser report counts judge requests and field receipts. A raw DOM witness independently checks the delayed row, title and label echoes. The protocol pair uses two pinned Vault versions, opens a fresh MCP process with the same ledger and checks HTTP destination receipts. It compares the full parsed MCP messages with only the issued random handle canonicalized in tool-call arguments. The projection graph size counts synthetic nodes. Browser observations, MCP messages and HTTP receipts are reported in their own units.

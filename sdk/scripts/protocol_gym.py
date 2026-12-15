@@ -88,4 +88,12 @@ def run_container_cases(driver):
 
 
 if __name__ == "__main__":
-    print(json.dumps(run_container_cases("scenarios.py"), indent=2))
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cascade", action="store_true")
+    args = parser.parse_args()
+    report = run_container_cases("cascade_protocol.py" if args.cascade else "scenarios.py")
+    if args.cascade:
+        report.update(generator=1, topology="version-pair-restart",
+                      revision=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=SDK, text=True).strip())
+    print(json.dumps(report, indent=2))
