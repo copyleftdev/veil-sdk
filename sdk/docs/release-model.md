@@ -75,3 +75,27 @@ The worker builds its request from the judge protocol’s allowed fields. Unknow
 ## Which evidence applies
 
 The [provider gym](run-the-provider-gym.md) exercises the native worker, provider reads, and a live browser with synthetic fixtures. Its Cloudflare suite runs the vault inside a local Workers isolate. To validate a deployment, check its provider identity, binding configuration, endpoint, and allowed destination in that environment. The [provider reference](provider-reference.md) describes the settings each runtime uses.
+
+## Lease clocks and recovery
+
+The grant kernel compares the caller's `now` to an exclusive `expires_at`. Equality refuses the operation. The units depend on the caller.
+
+| Caller | Clock and scope | During a provider read |
+| --- | --- | --- |
+| Rust worker | One logical tick at the start of each decision step, continuing across runs of the same worker. A new worker starts its own clock. | Both authorization checks use the same step. Waiting on I/O consumes no additional ticks. |
+| SQLite HTTP gateway | The issuer stores a Unix deadline in whole seconds. Each invocation anchors its clock to the host's wall time and samples elapsed monotonic time. Each check uses the later of the sampled wall time and its previous sample advanced by elapsed time. | The gateway samples again after the read. Reaching the deadline discards the result and leaves the grant unspent. A backward wall adjustment during the call cannot extend it. |
+
+The gateway requires a trustworthy host clock across calls and restarts. A backward adjustment between processes can make an unspent grant appear valid longer. A suspended host also depends on its operating system's clock semantics. Restrict issuance and invocation if the host clock is unreliable.
+
+### Single-use state model
+
+Track three facts separately for each handle: its durable spent flag, a receiver receipt, and the caller's acknowledgment. Begin with all three absent. An authorized read leaves the flag clear. A successful second check under SQLite's writer lock permits one commit that sets the flag. Only that invocation may send. Receipt and acknowledgment can then arrive in that order. Reopening the ledger preserves the flag, including when the receiver has no receipt. Two callers using the same ledger can produce at most one send. A timeout at the caller leaves the delivery outcome unknown.
+
+| Invariant | Implementation evidence |
+| --- | --- |
+| Expiry at either check prevents release | The boundary review runs `just-before-expiry`, `at-expiry`, `past-expiry`, `expires-during-read`, and wall-clock adjustments with injected clocks, a real Vault read counter and an independent HTTP receiver. |
+| Cancellation before spending permits one authorized retry | The vault test `cancellation_at_either_await_leaves_one_authorized_retry` drops a pending future. The gateway review exits the child after its read and retries from a fresh process. |
+| A commit survives process exit even when delivery or acknowledgment is missing | The `after-commit-before-send` and `after-http-return` schedules observe the same spent flag and different receipt counts before restarting the gateway. |
+| Concurrent attempts serialize | `concurrent-before-expiry` starts two callers at the same virtual second. Separate SQLite connections compete for one handle. The harness checks both decisions, one read and one independent receipt. |
+
+Recovery covers processes reopening the **same local SQLite database** with an intact journal and filesystem locking. The tests exercise ordinary commits and process exits. They do not qualify power loss, restoring an older backup, independent replicas, shared network filesystems, or concurrent gateway copies using different ledgers. A restored pre-commit copy can authorize a second send. Retire outstanding grants before resuming from that copy. Applications that need delivery reconciliation require a service-owned transaction identifier and a receipt lookup.
