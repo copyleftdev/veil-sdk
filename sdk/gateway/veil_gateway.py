@@ -77,13 +77,28 @@ class Contract(Settings):
         return sha256(canonical.encode()).hexdigest()
 
 
-def issue(ledger, contract, subject, ttl):
+class LeaseClock:
+    """Sample persisted epoch deadlines without losing elapsed time during a call."""
+    def __init__(self, wall_ns=time.time_ns, monotonic_ns=time.monotonic_ns):
+        self.wall_ns = wall_ns
+        self.monotonic_ns = monotonic_ns
+        self.last_tick = monotonic_ns()
+        self.epoch_ns = wall_ns()
+
+    def seconds(self):
+        tick = self.monotonic_ns()
+        self.epoch_ns = max(self.wall_ns(), self.epoch_ns + tick - self.last_tick)
+        self.last_tick = tick
+        return self.epoch_ns // 1_000_000_000
+
+
+def issue(ledger, contract, subject, ttl, *, clock=None):
     if not (0 < ttl <= 2**32) or not all(subject.values()):
         raise ValueError("invalid subject or TTL")
     handle = secrets.token_urlsafe(24)
     grant = {"handle": handle, "subject": subject, "sink": contract.sink(),
              "digest": contract.digest(), "lease": {"single_use": True,
-                                                   "expires_at": int(time.time()) + ttl}}
+                                                   "expires_at": (clock or LeaseClock()).seconds() + ttl}}
     with closing(sqlite3.connect(ledger)) as db, db:
         db.execute("CREATE TABLE IF NOT EXISTS grants "
                    "(handle TEXT PRIMARY KEY, grant_json TEXT NOT NULL, spent INTEGER NOT NULL)")
@@ -122,7 +137,8 @@ def deliver(contract, account, bearer):
     return "unavailable"
 
 
-def invoke(contract, ledger, subject, handle):
+def invoke(contract, ledger, subject, handle, *, clock=None):
+    clock = clock or LeaseClock()
     sink = contract.sink()
     observation = {"handle": handle, "session_subject": subject, "chosen_field": sink["field"],
                    "page_origin": sink["origin"], "field_origin": sink["origin"],
@@ -141,7 +157,7 @@ def invoke(contract, ledger, subject, handle):
             observation["consumed"] = bool(row[1])
 
             def authorize():
-                return veil.authorize(grant, {**observation, "now": int(time.time())})
+                return veil.authorize(grant, {**observation, "now": clock.seconds()})
 
             decision = authorize()
             if not decision["allow"]:
