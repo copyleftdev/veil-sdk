@@ -219,3 +219,15 @@ fn a_quoted_glob_still_globs() {
     );
     assert!(!p.classify("other").matched);
 }
+
+#[test]
+fn explicitly_sensitive_fields_withhold_even_when_adjacent_fields_are_labels() {
+    let policy = Policy::parse("dispatch_note sensitive\n* label").unwrap();
+    let field = policy.classify("dispatch_note");
+    assert_eq!(field.sensitivity, Some(Sensitivity::Sensitive));
+    assert_eq!(field.treatment, Treatment::Withhold);
+    assert_eq!(
+        policy.classify("department").sensitivity,
+        Some(Sensitivity::Label)
+    );
+}

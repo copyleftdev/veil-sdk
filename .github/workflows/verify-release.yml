@@ -13,15 +13,17 @@ jobs:
       contents: read
       attestations: read
     steps:
-      - name: Verify both downloads against the release tag and SDK workflow
+      - name: Verify the published downloads against the release tag and SDK workflow
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
         run: |
           archive="veil-ffi-${TAG#v}-x86_64-unknown-linux-gnu.tar.gz"
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$archive" --pattern provider-replay.json
+          gh release verify "$TAG" --repo "$GITHUB_REPOSITORY"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$archive" --pattern provider-replay.json --pattern provider-replay.md --pattern SHA256SUMS
           commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$TAG" --jq .sha)
-          for asset in "$archive" provider-replay.json; do
+          sha256sum --check SHA256SUMS
+          for asset in "$archive" provider-replay.json provider-replay.md SHA256SUMS; do
             gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" \
               --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/sdk.yml" \
               --source-ref "refs/tags/$TAG" --source-digest "$commit" --deny-self-hosted-runners

@@ -7,6 +7,20 @@ on:
   schedule:
     - cron: '37 6 * * 2'
   workflow_dispatch:
+    inputs:
+      candidate:
+        description: Rehearse the candidate security policy
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      candidate:
+        type: boolean
+        required: true
+    outputs:
+      commit:
+        description: Commit with complete candidate audit results
+        value: ${{ jobs.evidence.outputs.commit }}
 
 permissions: {}
 
@@ -44,9 +58,16 @@ jobs:
           languages: ${{ matrix.language }}
           build-mode: none
           queries: security-extended
-      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - id: analysis
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: /language:${{ matrix.language }}
+          upload: ${{ inputs.candidate && 'never' || 'always' }}
+      - if: inputs.candidate
+        env:
+          SARIF_DIR: ${{ steps.analysis.outputs.sarif-output }}
+          LANGUAGE: ${{ matrix.language }}
+        run: python3 sdk/scripts/candidate_gate.py codeql "$SARIF_DIR" "$LANGUAGE"
 
   zizmor:
     name: Audit workflow permissions and inputs
@@ -61,6 +82,8 @@ jobs:
       - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           version: v1.33.1
+          advanced-security: ${{ !inputs.candidate }}
+          min-severity: ${{ inputs.candidate && 'medium' || 'unknown' }}
 
   osv-pr:
     if: github.event_name == 'pull_request'
@@ -71,9 +94,32 @@ jobs:
     uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
 
   osv-full:
-    if: github.event_name != 'pull_request'
+    if: inputs.candidate || github.event_name != 'pull_request'
     permissions:
       contents: read
       actions: read
       security-events: write
     uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+    with:
+      ref: ${{ github.sha }}
+      fail-on-vuln: true
+      upload-sarif: ${{ !inputs.candidate }}
+
+  evidence:
+    if: always() && inputs.candidate
+    needs: [codeql, zizmor, osv-full]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.checked.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: checked
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          jq -e 'length == 3 and all(.[]; . == "success")' <<< "$RESULTS"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"

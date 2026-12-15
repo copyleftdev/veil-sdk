@@ -1,0 +1,105 @@
+name: Mutation campaign
+on:
+  workflow_call:
+    inputs:
+      tier:
+        required: true
+        type: string
+    outputs:
+      commit:
+        value: ${{ jobs.verify.outputs.commit }}
+        description: Verified checkout
+      tier:
+        value: ${{ jobs.verify.outputs.tier }}
+        description: Verified campaign tier
+  schedule:
+    - cron: '13 3 * * 0'
+
+permissions:
+  contents: read
+
+env:
+  RUSTUP_TOOLCHAIN: 1.90.0
+  CARGO_BUILD_JOBS: 2
+  RUST_TEST_THREADS: 2
+  TIER: ${{ inputs.tier || 'full' }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      shards: ${{ steps.matrix.outputs.shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: matrix
+        run: echo "shards=$(python3 sdk/scripts/mutation_campaign.py matrix "$TIER")" >> "$GITHUB_OUTPUT"
+
+  exercise:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    env:
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - if: matrix.shard != 'browser'
+        run: cargo install --locked cargo-mutants --version 27.0.0
+      - if: matrix.shard == 'veil-vault-wasm'
+        run: |
+          rustup target add wasm32-unknown-unknown --toolchain "$RUSTUP_TOOLCHAIN"
+          cargo install --locked wasm-bindgen-cli --version 0.2.130
+      - if: matrix.shard == 'browser'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+      - if: matrix.shard == 'browser'
+        run: |
+          uv run --isolated --with playwright==1.65.3 playwright install --no-shell chromium
+          uv run --isolated --with playwright==1.65.3 python - <<'PY' >> "$GITHUB_ENV"
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as browser:
+              print(f"VEIL_CHROME={browser.chromium.executable_path}")
+          PY
+      - if: matrix.shard == 'veil-grant'
+        run: python3 sdk/scripts/test_candidate_gate.py --survivor-control
+      - run: python3 sdk/scripts/mutation_campaign.py run "$TIER" reports "$SHARD"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mutation-${{ matrix.shard }}
+          path: reports/*.json
+          if-no-files-found: error
+          overwrite: true
+
+  verify:
+    outputs:
+      commit: ${{ steps.checked.outputs.commit }}
+      tier: ${{ steps.checked.outputs.tier }}
+    needs: [plan, exercise]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: jq -e 'length == 2 and all(.[]; . == "success")' <<< "$RESULTS"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: mutation-*
+          path: reports
+      - id: checked
+        run: |
+          revision=$(git rev-parse HEAD)
+          python3 sdk/scripts/mutation_campaign.py check "$TIER" reports "$revision"
+          echo "commit=$revision" >> "$GITHUB_OUTPUT"
+          echo "tier=$TIER" >> "$GITHUB_OUTPUT"
