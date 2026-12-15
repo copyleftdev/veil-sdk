@@ -110,6 +110,10 @@ jobs:
         run: |
           cargo test --locked --manifest-path sdk/Cargo.toml -p veil-vault --features onepassword-connect
           uv run --locked --python 3.13 sdk/scripts/onepassword_gym.py
+      - name: Check hosted qualification lifecycle with synthetic identities
+        run: |
+          python3 sdk/scripts/test_hosted_cloud.py
+          cargo test --locked --manifest-path sdk/Cargo.toml -p veil-gym --features providers --test hosted_provider --no-run
       - run: python3 sdk/scripts/test_replay_report.py
       - name: Run the provider gym and record replay evidence
         run: python3 sdk/scripts/replay_report.py
