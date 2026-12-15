@@ -2,6 +2,9 @@
 from collections import Counter
 from pathlib import Path
 import subprocess
+import json
+import os
+import platform
 import sys
 
 
@@ -23,8 +26,13 @@ def check(name, expected):
         sys.stderr.write(result.stdout + result.stderr)
         raise SystemExit(f"{name} failed to produce the expected verdicts.")
     print(name, *observed, sep="\n")
+    return observed
 
 
 if __name__ == "__main__":
-    check("gateway-grant.pv", GATEWAY)
-    check("private-outputs.pv", ["RESULT Observational equivalence is true."])
+    verdicts = {"gateway-grant.pv": check("gateway-grant.pv", GATEWAY),
+                "private-outputs.pv": check("private-outputs.pv", ["RESULT Observational equivalence is true."])}
+    if path := os.getenv("VEIL_FORMAL_REPORT"):
+        commit = subprocess.check_output(["git","rev-parse","HEAD"],cwd=MODELS,text=True).strip()
+        Path(path).write_text(json.dumps({"revision":commit, "tool":"ProVerif 2.05", "python":platform.python_version(),
+                                         "verdicts":verdicts}) + "\n")

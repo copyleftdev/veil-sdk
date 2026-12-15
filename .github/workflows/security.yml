@@ -123,3 +123,9 @@ jobs:
         run: |
           jq -e 'length == 3 and all(.[]; . == "success")' <<< "$RESULTS"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          jq -n --arg revision "$(git rev-parse HEAD)" '{revision:$revision,results:{"codeql/rust":"passed","codeql/python":"passed","codeql/javascript-typescript":"passed","codeql/actions":"passed","zizmor":"passed","osv-full":"passed"}}' > "$RUNNER_TEMP/security.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: candidate-scans
+          path: ${{ runner.temp }}/security.json
+          if-no-files-found: error

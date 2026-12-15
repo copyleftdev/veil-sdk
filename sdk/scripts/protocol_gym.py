@@ -93,6 +93,8 @@ if __name__ == "__main__":
     parser.add_argument("--cascade", action="store_true")
     args = parser.parse_args()
     report = run_container_cases("cascade_protocol.py" if args.cascade else "scenarios.py")
+    report.update(commit=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=SDK, text=True).strip(),
+                  modified_checkout=bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=SDK)))
     if args.cascade:
         report.update(generator=1, topology="version-pair-restart",
                       revision=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=SDK, text=True).strip())
