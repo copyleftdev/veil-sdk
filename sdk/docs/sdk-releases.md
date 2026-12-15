@@ -85,9 +85,9 @@ git tag -a v0.1.3 origin/main -m "VEIL 0.1.3"
 git push origin refs/tags/v0.1.3
 ```
 
-GitHub reruns the SDK, browser/provider, protocol, authentication, boundary review, documentation, and ProVerif jobs at the tag. The **Release candidate eligibility** check collects their results and requires every job to succeed before signing. A version mismatch or a failing check blocks the draft. After they pass, the draft job downloads the tested archive, verifies its SHA-256 checksum, confirms the tag still points to the tested commit, checks that the provider replay report passed against the same clean commit, and attaches the archive, checksum manifest, and replay reports using its repository-scoped `contents: write` permission. The draft job runs without checking out or executing project code. [GitHub CLI release creation](https://cli.github.com/manual/gh_release_create)
+GitHub reruns the SDK, browser/provider, protocol, authentication, boundary review, documentation, and ProVerif jobs at the tag. The **Release candidate eligibility** check collects their results and requires every job to succeed before signing. A version mismatch or a failing check blocks the draft. After they pass, the draft job downloads the tested archive, verifies its SHA-256 checksum, confirms the tag still points to the tested commit, checks that the provider replay report passed against the same clean commit, and attaches the archive, checksum, provider replay reports, and three assurance files using its repository-scoped `contents: write` permission. The draft job runs without checking out or executing project code. [GitHub CLI release creation](https://cli.github.com/manual/gh_release_create)
 
-Review the draft notes and the candidate’s workflow results. From the reviewed checkout, verify the four draft assets using the full approved commit SHA and the numeric ID of the successful tag workflow run. The release maintainer needs draft access and read access to the repository’s immutable-release setting.
+Review the draft notes and the candidate’s workflow results. From the reviewed checkout, verify the seven draft assets using the full approved commit SHA and the numeric ID of the successful tag workflow run. The release maintainer needs draft access and read access to the repository’s immutable-release setting.
 
 ```sh
 python3 sdk/scripts/publish_candidate.py "$tag" "$approved_commit" "$run_id"
@@ -99,7 +99,7 @@ If independent verification of a published release fails, suspend distribution, 
 
 ## Verify release provenance
 
-Starting with v0.1.3, the tagged SDK workflow attests the Linux archive and the machine-readable provider replay report after the required workflow jobs pass. The signing job requires a protected tag and runs on GitHub-hosted infrastructure. The current workflow also attests the checksum file and Markdown replay report, and verifies each subject against the tested commit before attaching the files. The SHA-256 manifest covers the archive. The attestation links the two files to their producing workflow.
+Starting with v0.1.3, the tagged SDK workflow attests the Linux archive and the machine-readable provider replay report after the required workflow jobs pass. The signing job requires a protected tag and runs on GitHub-hosted infrastructure. The current workflow also attests the checksum, Markdown replay report and three assurance files. Each subject is verified against the tested commit before the draft is created. Older tags retain their original signed assets.
 
 After a signed release is published, use an authenticated GitHub CLI in an empty directory. Set the tag to that release. Maintainers with draft access can run the same checks before publication.
 
@@ -138,6 +138,25 @@ python3 -c 'import veil; print(veil.abi_version())'
 ```
 
 The example prints `1` for ABI version 1. Open the bundled `README.md` to run a field classification from your application directory in Python or compile `examples/classify.c` against the same library. C headers live under `include/`. The shared library sits beside the Python wrapper under `veil/`. The wrapper finds the library there automatically.
+
+## Verify the release assurance manifest
+
+Download all assets for the version. The versioned `assurance-manifest.json` records the tested commit, workflow run and attempt, source ref, checkout state, runtime versions, case inventories and SHA-256 digests. The signed evidence file holds the individual case outcomes, mutation identities, formal verdicts, projection seeds and bounded browser and MCP receipts. The accompanying Markdown summary names the scope and remaining deployment assumptions. Hosted credentials are outside the local provider campaign.
+
+Start from a tag and commit you trust. From a checkout of that revision, verify every asset's GitHub attestation against the protected tag and SDK workflow, then reconstruct the manifest from the downloaded bytes. Set `tag`, `commit`, and `run` to the expected release values. The verifier and its inventory use only Python 3.11 or newer.
+
+```sh
+repo=copyleftdev/veil-sdk
+mkdir downloads
+gh release download "$tag" --repo "$repo" --dir downloads
+for asset in downloads/*; do
+  gh attestation verify "$asset" --repo "$repo" --signer-workflow "$repo/.github/workflows/sdk.yml" \
+    --source-ref "refs/tags/$tag" --source-digest "$commit" --deny-self-hosted-runners || exit 1
+done
+python3 sdk/scripts/assurance_manifest.py verify downloads "$tag" "$commit" "$run"
+```
+
+A full tagless rehearsal exercises assembly, reconstruction and rejection of damaged evidence using the same suite inventories. The protected-tag path signs the assurance files along with the SDK bytes. Older releases retain the evidence originally attached to their tags.
 
 ## Repository enforcement and recovery
 

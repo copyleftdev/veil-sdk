@@ -189,7 +189,7 @@ async fn delayed_canary_cascades_through_browser_observations() {
             let seed = std::env::var("VEIL_CASCADE_SEED").expect("provide seed to record evidence");
             std::fs::write(
                 path,
-                json!({"generator":1, "seed":seed, "rows":ROWS,
+                json!({"generator":1, "revision":std::env::var("GITHUB_SHA").ok(), "seed":seed, "rows":ROWS,
                                        "boundary":"Chromium DOM, judge requests, field writes",
                                        "schedules":inventory})
                 .to_string(),
