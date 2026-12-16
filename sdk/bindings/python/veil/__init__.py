@@ -112,7 +112,9 @@ def classify(policy_src: str, field: str) -> dict:
 
 
 def project(request: dict, config: dict) -> dict:
-    """Project a request into the sanitized state the model is shown."""
+    """Project browser state or a plaintext message. For email, include_report returns
+    separate request and report keys. Send only the request to the judge.
+    """
     return _call("veil_project", json.dumps(request), json.dumps(config))
 
 

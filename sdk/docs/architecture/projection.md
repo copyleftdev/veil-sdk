@@ -11,7 +11,7 @@ Use `Projection::with_tokens` to pair your application’s private values with t
 
 ## Select before scanning
 
-`schema::request` reconstructs the supported request shape. It selects fields from elements, page state, recent actions, instructions, and criteria. Roles and operations come from explicit lists. Incorrectly typed fields drop out. A target option must have a numeric key and later resolve to an observed element. Arbitrary adapter metadata stays outside the selected request.
+For a browser observation, `schema::request` reconstructs the supported request shape. It selects fields from elements, page state, recent actions, instructions, and criteria. Roles and operations come from explicit lists. Incorrectly typed fields drop out. A target option must have a numeric key and later resolve to an observed element. Arbitrary adapter metadata stays outside the selected request.
 
 An integration can offer `SELECT` and a `select_target` question. Each target must refer to an element in the observation, and its `current_value` follows that element’s privacy rules. The projection accepts booleans for `checked`, `selected`, and `focused`. Only `checked` also accepts `"mixed"`. Inside `form_state`, the allowed keys are `required`, `valid`, and `value_missing`, each a boolean. The integration supplying the operation is responsible for executing it.
 
@@ -25,9 +25,13 @@ A radio button or checkbox can have a credential-like label and the HTML default
 
 `value_of` treats password, editable, and displayed fields separately. For ordinary page text, `unit_str` tokenizes known values, shapes digit runs, and queries the origin’s vocabulary. Admission depends on both the minimum number of sessions and the observed share for that unit. Page-text addressing optionally lets the previous line supply a label. Instructions have a different admission rule, so an unrecognized identifier in caller-approved prose can remain visible.
 
+## Project a message across fields
+
+A top-level `message` selects the email path. The projector collects protected values from every selected field before rendering the first one. A credential discovered in the body can therefore be withheld from the subject. It merges overlapping matches, then applies the caller’s vocabulary and exclusions to the remaining words. The host can request rule counts alongside the model view. [Configure email projection](../sensitivity-policy.md#project-a-plaintext-email)
+
 ## Check the implementation
 
-From `sdk/`, run `cargo test --locked -p veil-projection --test parity` for recorded request parity and `cargo test --locked -p veil-gym --test credential_discovery` for redaction, public controls, and application-defined patterns. [Configure a projection](../sensitivity-policy.md)
+From `sdk/`, run `cargo test --locked -p veil-projection --test parity` for recorded request parity and `cargo test --locked -p veil-gym --test credential_discovery` for redaction, public controls, and application-defined patterns. Run `cargo test --locked -p veil-projection --test message` for the email schema, cross-field echoes, overlapping matches and input limits. [Configure a projection](../sensitivity-policy.md)
 
 ## Read the source
 
@@ -71,6 +75,17 @@ From `sdk/`, run `cargo test --locked -p veil-projection --test parity` for reco
 
 ````rust
 --8<-- "sdk/crates/veil-projection/src/ordered.rs"
+````
+
+</details>
+
+<details id="message-projection" class="source-file" data-symbols="struct MessageVocabulary|fn project(|fn render(|fn prose(" markdown="1">
+<summary>Plaintext email projection · <code>message.rs</code></summary>
+
+[Open sdk/crates/veil-projection/src/message.rs on GitHub](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/crates/veil-projection/src/message.rs)
+
+````rust
+--8<-- "sdk/crates/veil-projection/src/message.rs"
 ````
 
 </details>

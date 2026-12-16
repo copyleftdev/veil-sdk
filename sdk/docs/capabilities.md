@@ -13,6 +13,10 @@ VEIL runs in your application before it calls a model. For a frontier chat model
 
 The portal walk checks the projected view at seven checkpoints. The Python binding also tests token replacement in a Jev-shaped request. Both checks run locally. [Watch the portal walk](testing-philosophy.md#ascent-walkthrough) · [Inspect the Python fixture](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/bindings/python/tests/test_veil.py) · [TypeSafe AI’s introduction to Jev](https://typesafe.ai/blog/introducing-system-one-models-and-jev)
 
+## Classify inbound email
+
+Give a classifier a plaintext subject and body with payment language preserved and configured private values withheld. The Rust core, C ABI and Python binding accept the same message fields. A host can inspect rule counts before sending the projected text. Build the binding from source for this feature. [Project a plaintext email](sensitivity-policy.md#project-a-plaintext-email)
+
 ## Document exports and fill diagnostics
 
 Both tools are available in the SDK source on `main`. The v0.1.3 release predates them. [Get the source with both tools](https://github.com/copyleftdev/veil-sdk/tree/23772a3d717d3efe88d1edaa11356fbba35673b3) · [Check published releases](https://github.com/copyleftdev/veil-sdk/releases)

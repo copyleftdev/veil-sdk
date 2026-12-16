@@ -18,6 +18,7 @@ INPUTS = {
     "security": "candidate-scans/security.json",
     "cascade-browser": "cascade-histories/browser.json",
     "cascade-parameters": "cascade-histories/browser-parameters.json",
+    "email": "cascade-histories/email.json",
     "cascade-projection": "cascade-histories/projection.json",
     "cascade-protocol": "cascade-protocol/cascade-protocol.json",
 }
@@ -54,6 +55,28 @@ def sha(path):
 
 def write(path, value):
     path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n")
+
+
+def validate_email(report, commit, verdicts):
+    require(set(report) == {"generator", "revision", "seed", "pairs", "cases", "controls"}
+            and report["revision"] == commit and type(report["generator"]) is int
+            and report["generator"] == 1 and isinstance(report["seed"], str)
+            and re.fullmatch("[a-f0-9]{64}", report["seed"]), "invalid email replay identity")
+    require(report["controls"] == ["rule-counts", "private-echo", "public-utility"],
+            "email controls differ")
+    pairs = report["pairs"]
+    require(set(pairs) == {"label", "credential", "registered", "pattern", "exclusion", "address"}
+            and all(type(n) is int and n == 8 for n in pairs.values()), "email pair coverage differs")
+    cases = report["cases"]
+    require(sorted(row["case"] for row in cases) == sorted(verdicts), "email case inventory differs")
+    for row in cases:
+        require(set(row) == {"case", "raw_probability", "projected_probability", "private_matches"}
+                and type(row["private_matches"]) is int and row["private_matches"] == 0,
+                "email privacy check failed")
+        before, after = row["raw_probability"], row["projected_probability"]
+        require(all(type(p) in (float, int) and 0 <= p <= 1 and (p > 0.5) == verdicts[row["case"]]
+                    for p in (before, after)) and abs(after - before) <= 0.05,
+                "email classification differs")
 
 
 def validate(data, commit, cat):
@@ -99,6 +122,8 @@ def validate(data, commit, cat):
     record("formal", [name + ": " + query for name, queries in formal.items() for query in queries])
     require(data["security"]["results"] == cat["security"], "incomplete candidate scans")
     record("security", list(cat["security"]))
+    validate_email(data["email"], commit, cat["email-verdicts"])
+    record("email", [row["case"] for row in data["email"]["cases"]])
     browser = data["cascade-browser"]
     params = data["cascade-parameters"]
     require(browser["generator"] == params["generator"] == 1 and browser["rows"] == params["rows"] == 96
@@ -131,7 +156,7 @@ def public_summary(summary):
     return ("# VEIL release assurance\n\nThe two ProVerif models returned their expected secrecy, correspondence, "
             "reachability and equivalence verdicts. These properties apply under the assumptions of the models.\n\n"
             f"The implementation campaign recorded {len(summary)} suite entries. The accompanying evidence contains "
-            "provider receipts, protocol, authentication and restart cases, cascade parameters and individual mutation outcomes. "
+            "provider receipts, protocol, authentication and restart cases, email privacy and classification results, cascade parameters and individual mutation outcomes. "
             "Unviable mutations are reported separately. Candidate security scans passed their configured thresholds.\n\n"
             "Deployment assumptions outside the campaign include:\n\n" + "".join("- " + x + "\n" for x in RESIDUALS))
 

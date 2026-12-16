@@ -20,7 +20,9 @@ char *veil_grant_authorize(const char *grant_json, const char *observation_json)
  * {"matched":bool,"sensitivity":string|null,"in_qi_set":bool} | {"error":"..."} */
 char *veil_policy_classify(const char *policy_src, const char *field);
 
-/* returns the projected request JSON | {"error":"..."}
+/* A top-level message selects subject, body and optional sender_name. message_vocabulary
+ * takes words, exclusions and include_sender_name. For messages include_report:true returns
+ * {"request":projected,"report":rule_counts}. Otherwise returns the projected request JSON | {"error":"..."}
  * config: {"payer":..,"tokens":[[value,handle]],"policy":src|null,"page_text_aware":bool,
  *          "sensitive_patterns":[regex,...],"crawl":json,"theta":float,"floor":int} */
 char *veil_project(const char *request_json, const char *config_json);

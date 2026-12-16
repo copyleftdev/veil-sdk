@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 
-from assurance_manifest import assemble, read, validate, CATALOG
+from assurance_manifest import assemble, read, validate, validate_email, CATALOG
 
 
 def refuses(call):
@@ -15,6 +15,25 @@ def refuses(call):
     raise AssertionError("invalid evidence was accepted")
 
 
+def check_email_controls(report, revision):
+    verdicts = read(CATALOG)["email-verdicts"]
+    validate_email(report, revision, verdicts)
+    for edit in [
+        lambda r: r["cases"].pop(),
+        lambda r: r["cases"].append(r["cases"][0]),
+        lambda r: r["cases"][0].update(private_matches=1),
+        lambda r: r["cases"][0].update(raw_probability=0.0, projected_probability=0.0),
+        lambda r: r["cases"][0].update(raw_probability=0.99, projected_probability=0.8),
+        lambda r: r["pairs"].update(label=7),
+        lambda r: r["controls"].pop(),
+        lambda r: r.update(revision="0" * 40),
+        lambda r: r.update(body="unexpected content"),
+    ]:
+        damaged = copy.deepcopy(report)
+        edit(damaged)
+        refuses(lambda: validate_email(damaged, revision, verdicts))
+
+
 def main():
     directory, tag, commit, run = sys.argv[1:]
     source = Path(directory)
@@ -23,6 +42,7 @@ def main():
     cat = read(CATALOG)
     for edit in [
         lambda d: d.pop("auth"),
+        lambda d: d.pop("email"),
         lambda d: d["protocol"]["cases"].pop(),
         lambda d: d["protocol"]["cases"].append(d["protocol"]["cases"][0]),
         lambda d: d["review"].update(commit="0"*40),
@@ -57,4 +77,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:2] == ["--email-only"]:
+        check_email_controls(read(Path(sys.argv[2])), sys.argv[3])
+    else:
+        main()

@@ -4,6 +4,8 @@
 //! ordered JSON request and a [`veil_policy::Policy`], independent of any model, judge or browser.
 
 mod credentials;
+mod message;
+pub use message::{MessageReport, MessageRule, MessageVocabulary};
 pub mod ordered;
 pub mod projection;
 mod schema;

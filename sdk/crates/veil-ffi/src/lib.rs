@@ -119,7 +119,11 @@ pub extern "C" fn veil_policy_classify(
 
 #[derive(Deserialize)]
 struct ProjectConfig {
-    payer: String,
+    payer: Option<String>,
+    #[serde(default)]
+    message_vocabulary: veil_projection::MessageVocabulary,
+    #[serde(default)]
+    include_report: bool,
     #[serde(default)]
     tokens: Vec<(String, String)>,
     #[serde(default)]
@@ -144,7 +148,8 @@ fn default_floor() -> u32 {
 
 /// Project a request into the sanitized state the model is shown. Input: the request JSON and a
 /// config JSON `{payer, tokens:[[value,handle]], policy?, sensitive_patterns?, page_text_aware, crawl, theta, floor}`.
-/// Output: the projected request JSON.
+/// A top-level message takes `message_vocabulary` and an optional `include_report` flag.
+/// Output: the projected request, or `{request, report}` for message reporting.
 #[unsafe(no_mangle)]
 pub extern "C" fn veil_project(request: *const c_char, config: *const c_char) -> *mut c_char {
     let (r, c) = (read(request), read(config));
@@ -162,8 +167,13 @@ pub extern "C" fn veil_project(request: *const c_char, config: *const c_char) ->
             Some(src) => Some(ProjPolicy::parse(&src).map_err(|e| format!("policy: {e}"))?),
             None => None,
         };
+        let payer = match cfg.payer {
+            Some(payer) => payer,
+            None if request.get("message").is_some() => String::new(),
+            None => return Err("missing browser projection payer".into()),
+        };
         let projection = Projection::with_tokens(
-            cfg.payer,
+            payer,
             cfg.tokens,
             policy,
             cfg.page_text_aware,
@@ -171,6 +181,19 @@ pub extern "C" fn veil_project(request: *const c_char, config: *const c_char) ->
         )
         .with_sensitive_patterns(cfg.sensitive_patterns)
         .map_err(|e| format!("sensitive_patterns: {e}"))?;
+        if let Some(message) = request.get("message") {
+            let projection = projection
+                .with_message_vocabulary(&cfg.message_vocabulary)
+                .map_err(|_| "invalid message label configuration".to_owned())?;
+            let (projected, counts) = projection.project_message(message);
+            if cfg.include_report {
+                return Ok(serde_json::json!({"request": projected, "report": counts}));
+            }
+            return serde_json::to_value(projected).map_err(|e| e.to_string());
+        }
+        if cfg.include_report {
+            return Err("include_report requires a message request".to_owned());
+        }
         serde_json::to_value(projection.project(&request)).map_err(|e| e.to_string())
     })
 }
