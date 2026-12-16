@@ -64,6 +64,10 @@
     "wall-jumps-forward",
     "concurrent-before-expiry"
   ],
+  "email-verdicts": {
+    "wire": true, "bank-change": true, "street": true, "registered": true, "address": true,
+    "agenda": false, "delivery": false, "receipt": false, "credential": false
+  },
   "mutations": {
     "browser": "1e6df30a6550511ef18f3b6d7eb4c6ec5d803f3316e1026097145a0f8830d4dd",
     "veil-adapter-cdp": "ea6b3ff27407848e40cc723b03f18fd1918e44b2fd91b46d8bc6788bad6c418c",

@@ -98,7 +98,8 @@ jobs:
           TIER: ${{ github.event_name }}
         run: |
           mkdir -p "$RUNNER_TEMP/cascades"
-          export VEIL_CASCADE_SEED="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+          VEIL_CASCADE_SEED="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+          export VEIL_CASCADE_SEED
           export VEIL_CASCADE_BROWSER_REPORT="$RUNNER_TEMP/cascades/browser.json"
           printf '{"generator":1,"revision":"%s","seed":"%s","topology":"delayed-browser-echo","rows":96}\n' "$GITHUB_SHA" "$VEIL_CASCADE_SEED" > "$RUNNER_TEMP/cascades/browser-parameters.json"
           cargo test --locked --manifest-path sdk/Cargo.toml -p veil-gym --features browser --test browser
@@ -107,6 +108,14 @@ jobs:
           args=()
           if [[ "$TIER" == schedule || "$TIER" == workflow_dispatch ]]; then args+=(--deep); fi
           VEIL_FFI_LIB="$PWD/sdk/target/release/libveil_ffi.so" python3 sdk/scripts/cascade_histories.py "${args[@]}" --report "$RUNNER_TEMP/cascades/projection.json"
+      - name: Check email privacy, classifier utility and paired projections
+        env:
+          PYTHONPATH: sdk/bindings/python
+          VEIL_FFI_LIB: ${{ github.workspace }}/sdk/target/release/libveil_ffi.so
+        run: |
+          report="$RUNNER_TEMP/cascades/email.json"
+          python3 sdk/bindings/python/tests/test_email_projection.py --report "$report"
+          python3 sdk/scripts/test_assurance_manifest.py --email-only "$report" "$GITHUB_SHA"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

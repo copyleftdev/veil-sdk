@@ -32,7 +32,7 @@ STATUSES = {"CaughtMutant": "caught", "MissedMutant": "survived",
 
 def shards(tier):
     if tier == "targeted":
-        return ["veil-grant", "browser"]
+        return ["veil-grant", "veil-projection", "veil-ffi", "browser"]
     if tier == "full":
         return [*CRATES, "browser"]
     raise ValueError("unknown campaign tier")

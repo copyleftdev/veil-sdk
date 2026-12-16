@@ -229,6 +229,23 @@ Set `VEIL_FFI_LIB` to the library from that build if it is outside the Python bi
 
 Use the provider replay report for the commit or release you are assessing. Each row identifies its fixture, the observer that checked delivery and the replay outcome. Browser cases use a separate Chromium connection. The Cloudflare case checks the value inside the Worker. [Current contracts and archived release evidence](replay-evidence.md)
 
+## Test what an email classifier can still decide
+
+A projector that hides an entire payment request can pass a secret scan. The email gym checks both sides of that failure. It scans the complete binding result for planted private values and runs the same offline classifier on raw and projected mail. Nine held-out synthetic messages cover payment requests and routine mail. Both verdicts must agree with the fixture, and the absolute change in payment probability must stay within 0.05. This is a regression threshold for this classifier. A deployment needs its own evaluation on representative mail.
+
+A second check generates 48 pairs per seed. Only the private value changes within a pair. Both members must produce the same expected subject, body, optional sender and rule counts. The generator exercises labels, credential assignments, registered handles, format patterns, dictionary exclusions and email addresses. It swaps the discovery field, repeats echoes, and checks that a discovered credential or labeled value does not persist into a fresh request. Three controls deliberately expose a synthetic word, suppress public text, or remove a rule count. Each must trigger its designated failure.
+
+From the repository root, build the Linux binding and run a campaign. Add `--seed` with the 64-digit hex string from an earlier run to reproduce its pairs.
+
+```sh
+cargo build --locked --release --manifest-path sdk/Cargo.toml -p veil-ffi --target-dir sdk/target
+PYTHONPATH=sdk/bindings/python VEIL_FFI_LIB="$PWD/sdk/target/release/libveil_ffi.so" \
+  python3 sdk/bindings/python/tests/test_email_projection.py --report /tmp/veil-email.json
+python3 sdk/scripts/test_assurance_manifest.py --email-only /tmp/veil-email.json "$(git rev-parse HEAD)"
+```
+
+Pull requests run the campaign through the C ABI and check its report against the required cases. The extracted SDK bundle repeats the pairs with a fixed seed. The release verifier requires evidence from the candidate commit, including both probabilities for each fixture, the pair counts, seed and detected controls. [Email projection contract](sensitivity-policy.md#project-a-plaintext-email) · [Mutation campaign](sdk-releases.md)
+
 ## Check whether the tests notice a regression
 
 The CI browser canary runs the clean browser suite, then plants one change at a time in a temporary copy of the SDK. For example, one change drops the acknowledgment **before** the write. The retry test must now fail because the receiver recorded zero writes where it expected one. If the changed code passes, or a different assertion fails, the canary reports failure. With the browser gym prerequisites installed, run `python3 sdk/scripts/browser_canary.py` from the repository root to check those assertions. [Browser canary and its designated assertions](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/scripts/browser_canary.py)
