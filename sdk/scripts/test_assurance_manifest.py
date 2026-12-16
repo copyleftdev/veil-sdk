@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 
-from assurance_manifest import assemble, read, validate, validate_email, CATALOG
+from assurance_manifest import assemble, read, validate, validate_email, validate_email_cascade, CATALOG
 
 
 def refuses(call):
@@ -34,6 +34,23 @@ def check_email_controls(report, revision):
         refuses(lambda: validate_email(damaged, revision, verdicts))
 
 
+def check_email_cascade_controls(report, revision, tier):
+    verdicts = read(CATALOG)["email-verdicts"]
+    validate_email_cascade(report, revision, verdicts, tier)
+    for edit in [
+        lambda r: r["cases"].pop(),
+        lambda r: r["cases"][0].update(hops_per_run=1),
+        lambda r: r["cases"][0].update(paired_transcripts_equal=False),
+        lambda r: r["cases"][0].update(max_probability_delta=0.051),
+        lambda r: r["controls"].update(**{"private-echo": "receive"}),
+        lambda r: r.update(tier="standard" if tier == "deep" else "deep"),
+        lambda r: r.update(revision="0" * 40),
+    ]:
+        damaged = copy.deepcopy(report)
+        edit(damaged)
+        refuses(lambda: validate_email_cascade(damaged, revision, verdicts, tier))
+
+
 def main():
     directory, tag, commit, run = sys.argv[1:]
     source = Path(directory)
@@ -43,6 +60,7 @@ def main():
     for edit in [
         lambda d: d.pop("auth"),
         lambda d: d.pop("email"),
+        lambda d: d.pop("email-cascade"),
         lambda d: d["protocol"]["cases"].pop(),
         lambda d: d["protocol"]["cases"].append(d["protocol"]["cases"][0]),
         lambda d: d["review"].update(commit="0"*40),
@@ -79,5 +97,7 @@ def main():
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--email-only"]:
         check_email_controls(read(Path(sys.argv[2])), sys.argv[3])
+    elif sys.argv[1:2] == ["--email-cascade"]:
+        check_email_cascade_controls(read(Path(sys.argv[2])), sys.argv[3], sys.argv[4])
     else:
         main()
