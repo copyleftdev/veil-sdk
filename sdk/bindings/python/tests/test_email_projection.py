@@ -67,14 +67,18 @@ CASES = [
 ]
 
 
-def classification_cases():
-    config = {
-        "message_vocabulary": {"words": WORDS, "exclusions": ["Rose Baker", "Willow Street"]},
+def email_config():
+    return {
+        "message_vocabulary": {"words": list(WORDS), "exclusions": ["Rose Baker", "Willow Street"]},
         "policy": 'default withhold\n"Account number" sensitive\nName sensitive\n"Date of birth" sensitive',
         "sensitive_patterns": [r"TKT-[0-9]+"],
         "tokens": [["ORCHID-FERN", "REF-ALPHA"]],
         "include_report": True,
     }
+
+
+def classification_cases():
+    config = email_config()
     rows = []
     for case, expected, subject, body, private in CASES:
         raw = {"subject": subject, "body": body, "sender_name": "hidden-sender",

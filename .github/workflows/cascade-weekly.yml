@@ -18,9 +18,19 @@ jobs:
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
       - run: cargo build --locked --release --manifest-path sdk/Cargo.toml -p veil-ffi
       - run: VEIL_FFI_LIB="$PWD/sdk/target/release/libveil_ffi.so" python3 sdk/scripts/cascade_histories.py --deep --report "$RUNNER_TEMP/projection.json"
+      - name: Run and verify deep email cascades
+        env:
+          PYTHONPATH: sdk/bindings/python
+          VEIL_FFI_LIB: ${{ github.workspace }}/sdk/target/release/libveil_ffi.so
+        run: |
+          report="$RUNNER_TEMP/email-cascade.json"
+          python3 sdk/bindings/python/tests/test_email_cascade.py --tier deep --report "$report"
+          python3 sdk/scripts/test_assurance_manifest.py --email-cascade "$report" "$GITHUB_SHA" deep
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: cascade-histories-deep
-          path: ${{ runner.temp }}/projection.json
+          path: |
+            ${{ runner.temp }}/projection.json
+            ${{ runner.temp }}/email-cascade.json
           if-no-files-found: error

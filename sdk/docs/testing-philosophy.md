@@ -246,6 +246,22 @@ python3 sdk/scripts/test_assurance_manifest.py --email-only /tmp/veil-email.json
 
 Pull requests run the campaign through the C ABI and check its report against the required cases. The extracted SDK bundle repeats the pairs with a fixed seed. The release verifier requires evidence from the candidate commit, including both probabilities for each fixture, the pair counts, seed and detected controls. [Email projection contract](sensitivity-policy.md#project-a-plaintext-email) · [Mutation campaign](sdk-releases.md)
 
+### What survives an email cascade?
+
+A reply can quote a projected email, a forward can quote it again, and a delayed replay can bring an older copy back after the working message has been cleared. The email cascade gym sends the same nine classifier fixtures through the Python binding at every hop. A reply and a chain of forwards both start from the received message. The host joins their projected bodies, archives the result, projects a blank working message, then replays the archive with a newly labeled echo of the original private word.
+
+Each fixture runs twice with different synthetic private words. At each hop the gym scans the complete binding result for canaries. Public markers identify both branches and their order. At each nonempty hop the projected verdict must match the expected class, with a probability change of at most 0.05 against the corresponding raw history. The two runs must also produce identical sequences of model requests and host reports. Three planted faults challenge those checks by dropping one branch at the join, leaking a word on replay, or erasing the replay’s decision language.
+
+Pull requests use one to five forwards per thread. Weekly runs and full release rehearsals use sixteen to forty. The seed controls forward depth, join order and the private words. With the Linux binding built as above, reproduce a run from the repository root using the seed and tier recorded in its CI artifact. Omit `--seed` to explore a fresh history.
+
+```sh
+PYTHONPATH=sdk/bindings/python VEIL_FFI_LIB="$PWD/sdk/target/release/libveil_ffi.so" \
+  python3 sdk/bindings/python/tests/test_email_cascade.py --tier deep --report /tmp/email-cascade.json
+python3 sdk/scripts/test_assurance_manifest.py --email-cascade /tmp/email-cascade.json "$(git rev-parse HEAD)" deep
+```
+
+The report records the revision, seed, hop counts, paired transcript comparison, control outcomes and largest probability change per fixture. Message bodies and private words stay out of the artifact.
+
 ## Check whether the tests notice a regression
 
 The CI browser canary runs the clean browser suite, then plants one change at a time in a temporary copy of the SDK. For example, one change drops the acknowledgment **before** the write. The retry test must now fail because the receiver recorded zero writes where it expected one. If the changed code passes, or a different assertion fails, the canary reports failure. With the browser gym prerequisites installed, run `python3 sdk/scripts/browser_canary.py` from the repository root to check those assertions. [Browser canary and its designated assertions](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/scripts/browser_canary.py)

@@ -19,6 +19,7 @@ INPUTS = {
     "cascade-browser": "cascade-histories/browser.json",
     "cascade-parameters": "cascade-histories/browser-parameters.json",
     "email": "cascade-histories/email.json",
+    "email-cascade": "cascade-histories/email-cascade.json",
     "cascade-projection": "cascade-histories/projection.json",
     "cascade-protocol": "cascade-protocol/cascade-protocol.json",
 }
@@ -79,6 +80,26 @@ def validate_email(report, commit, verdicts):
                 "email classification differs")
 
 
+def validate_email_cascade(report, commit, verdicts, tier):
+    require(set(report) == {"revision", "generator", "tier", "seed", "controls", "cases"}
+            and report["revision"] == commit and type(report["generator"]) is int
+            and report["generator"] == 1 and tier in ("standard", "deep") and report["tier"] == tier
+            and isinstance(report["seed"], str) and re.fullmatch("[0-9a-f]{64}", report["seed"]),
+            "invalid email cascade identity")
+    require(report["controls"] == {"private-echo": "replay", "public-utility": "replay",
+                                   "branch-history": "join"}, "email cascade controls differ")
+    rows = report["cases"]
+    require(sorted(row["case"] for row in rows) == sorted(verdicts), "email cascade inventory differs")
+    low, high = (16, 40) if tier == "deep" else (1, 5)
+    for row in rows:
+        require(set(row) == {"case", "forward_depth", "hops_per_run", "paired_transcripts_equal",
+                             "max_probability_delta"}, "unexpected email cascade fields")
+        depth, hops, delta = row["forward_depth"], row["hops_per_run"], row["max_probability_delta"]
+        require(type(depth) is int and low <= depth <= high and type(hops) is int and hops == depth + 5
+                and row["paired_transcripts_equal"] is True and type(delta) in (float, int)
+                and 0 <= delta <= 0.05, "incomplete or failing email cascade")
+
+
 def validate(data, commit, cat):
     require(set(data) == set(INPUTS) | {"mutation-" + k for k in cat["mutations"]}, "suite inventory differs")
     summary = {}
@@ -124,6 +145,8 @@ def validate(data, commit, cat):
     record("security", list(cat["security"]))
     validate_email(data["email"], commit, cat["email-verdicts"])
     record("email", [row["case"] for row in data["email"]["cases"]])
+    validate_email_cascade(data["email-cascade"], commit, cat["email-verdicts"], "deep")
+    record("email-cascade", [row["case"] for row in data["email-cascade"]["cases"]])
     browser = data["cascade-browser"]
     params = data["cascade-parameters"]
     require(browser["generator"] == params["generator"] == 1 and browser["rows"] == params["rows"] == 96
