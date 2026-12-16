@@ -90,9 +90,16 @@ def run_container_cases(driver):
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cascade", action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--cascade", action="store_true")
+    modes.add_argument("--remote-lookup", action="store_true")
     args = parser.parse_args()
-    report = run_container_cases("cascade_protocol.py" if args.cascade else "scenarios.py")
+    driver = "scenarios.py"
+    if args.cascade:
+        driver = "cascade_protocol.py"
+    elif args.remote_lookup:
+        driver = "remote_lookup.py"
+    report = run_container_cases(driver)
     report.update(commit=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=SDK, text=True).strip(),
                   modified_checkout=bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=SDK)))
     if args.cascade:

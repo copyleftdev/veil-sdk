@@ -150,6 +150,14 @@ jobs:
           name: cascade-protocol
           path: ${{ runner.temp }}/cascade-protocol.json
           if-no-files-found: error
+      - name: Qualify the remote MCP transport against a database-backed service
+        run: uv run --script sdk/scripts/protocol_gym.py --remote-lookup > "$RUNNER_TEMP/remote-lookup.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: remote-lookup
+          path: ${{ runner.temp }}/remote-lookup.json
+          if-no-files-found: error
+          overwrite: true
       - name: Run the isolated protocol gym
         run: uv run --script sdk/scripts/protocol_gym.py > "$RUNNER_TEMP/protocol-replay.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
