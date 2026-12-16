@@ -42,7 +42,7 @@ The image is drawn from that event alone. The renderer never needs page pixels, 
 | What you need | What VEIL does | Start here |
 | --- | --- | --- |
 | Fill a browser field | The Rust worker checks the live form against the grant before delivering the value. The model can see `[filled]` on its next turn. | [Run a browser fill](quickstart.md#try-one-fill-locally) |
-| Call an HTTP service through MCP | The gateway accepts a handle, reads the approved account and credential from HashiCorp Vault, and returns an allowed result such as `paid`. | [Run the MCP gateway](mcp-gateway.md) |
+| Call an HTTP service through MCP | The gateway accepts a handle, reads the approved account and credential from HashiCorp Vault, and returns an allowed result such as `paid`. | [Run the MCP gateway](mcp-gateway.md) · [UiPath Remote MCP setup and local database test](mcp-gateway.md#connect-a-uipath-remote-mcp-server) |
 | Connect an existing secret store | Native Rust adapters support 1Password Connect, AWS Secrets Manager, Google Secret Manager, HashiCorp Vault KV v2, and OpenBao KV v2. A Cloudflare Worker can use deployment secrets or a Secrets Store binding. | [Compare adapters and runtimes](provider-reference.md) |
 | Define what your application treats as private | Configure field rules, registered values, and recognizable patterns. Rust, Python, and C integrations can use the privacy core to classify data, project a request, check a grant, or evaluate cohort anonymity. | [Define a sensitivity policy](sensitivity-policy.md) · [Choose a binding](quickstart.md#use-veil-in-your-application) |
 

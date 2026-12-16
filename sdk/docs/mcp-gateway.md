@@ -60,8 +60,33 @@ ledger="$state/grants.db"
 
 The final command prints the handle. For a persistent deployment, put the ledger on a local disk in a directory controlled by the trusted host. All gateways serving those grants must share that ledger. Configure your MCP client’s stdio command to use the absolute gateway path and the arguments `serve --contract <absolute contract path> --ledger <absolute ledger path>`. The launcher must set `VEIL_FFI_LIB`, the Vault CLI environment, `VEIL_SESSION_TENANT`, and `VEIL_SESSION_MEMBER` for the child. In this example the session is `demo` / `billing-reader`. List the tools and call `invoice_status` with `{"handle":"<issued handle>"}`.
 
+## Connect a UiPath Remote MCP Server
+
+Use this route when an agent needs a named operation such as `invoice_status(handle)`. The integration targets the **Remote** server type in UiPath Orchestrator. This endpoint implements MCP Streamable HTTP. The local protocol gym verifies its wire behavior. A UiPath tenant run is still required to qualify a particular Orchestrator deployment. [UiPath server types](https://docs.uipath.com/orchestrator/automation-cloud/latest/user-guide/mcp-server-types)
+
+1. Choose a trusted service identity for this connector. Issue grants using that tenant and member. Everyone allowed to use this connector acts as that service identity. Give each distinct identity its own gateway process and connector token. Orchestrator authenticates its callers and forwards configured custom headers. VEIL does not receive the user's UiPath bearer token.
+2. Generate a connector token with 32 random bytes encoded as 64 lowercase hexadecimal characters. Store it as a protected Orchestrator asset and inject the same value into the gateway process as `VEIL_CONNECTOR_TOKEN`. Keep the token out of tool arguments, prompts, command lines and request logs.
+3. Start the HTTP listener using the same ledger, contract and Vault identity as the stdio example.
+
+    ```sh
+    export VEIL_SESSION_TENANT=demo VEIL_SESSION_MEMBER=billing-reader
+    "$gateway" serve-http --contract "$contract" --ledger "$ledger" --port 8765
+    ```
+
+4. Route a trusted HTTPS endpoint to `http://127.0.0.1:8765/mcp`. Preserve the method, body, MCP headers and `X-Veil-Connector-Token`. Set the upstream Host to `127.0.0.1:8765` for the SDK's loopback host validation. Keep TLS termination and the listener on the same trusted host. Configure the endpoint to avoid logging headers or bodies.
+5. In the intended Orchestrator folder, add an MCP server of type **Remote** with that HTTPS URL. Add custom header `X-Veil-Connector-Token` with value `%ASSETS/VeilConnectorToken%`, substituting your asset name. Limit access to the folder and connector to the intended callers. Add the discovered tool to your agent. [Create a Remote MCP Server](https://docs.uipath.com/orchestrator/automation-cloud/latest/user-guide/creating-a-remote-mcp-server)
+6. For tenant acceptance, issue a synthetic grant. Discover `invoice_status`, call it once, then repeat with the same handle. Check for `paid` followed by `lease_consumed`, one receipt at the billing service, and zero occurrences of the synthetic private values in model-visible tool results and retained UiPath traces. Record the tested revision and tenant configuration using sanitized outcomes.
+
+### Verify a database-backed lookup locally
+
+```sh
+uv run --script sdk/scripts/protocol_gym.py --remote-lookup
+```
+
+The disposable gym uses a real Vault server, the MCP client over loopback HTTP, and a billing service backed by SQLite. Two tenants share an account identifier but have different invoice statuses. The billing service binds its authenticated tenant and account to a parameterized query. VEIL returns the permitted status and withholds the private note included in the service response. The gym checks connector authentication, subject mismatch, the independent destination receipt, replay after restart, and synthetic values in the response and gateway logs. Core CI retains **remote-lookup** with the tested revision. The application owns the database connection and tenant predicate. A direct SQL adapter, a hosted UiPath trace, and a production TLS deployment are outside this local test.
+
 ## When a retry is safe
 
 The host issues grants outside MCP. A SQLite write transaction checks the grant, reads Vault, checks the deadline again, and commits consumption before HTTP dispatch. A failed Vault read leaves the grant available. After commit, the handle stays spent across crashes, concurrent calls, and gateway restarts, even if the caller never receives the response. An application that needs another attempt must reconcile the destination’s state before issuing another grant.
 
-The host authenticates the session and controls the contract file, ledger, Vault identity, executable search path, and system clock. Treat the ledger as authorization state. Restoring an old copy can revive spent grants. This source distribution supports one fixed POST, a flat JSON request, a bearer credential, and an enumerated result. Distributed grant storage and remote MCP transports are outside its verified scope.
+The host authenticates the session and controls the contract file, ledger, Vault identity, executable search path, and system clock. Treat the ledger as authorization state. Restoring an old copy can revive spent grants. This source distribution supports one fixed POST, a flat JSON request, a bearer credential, and an enumerated result. Distributed grant storage is outside its verified scope.

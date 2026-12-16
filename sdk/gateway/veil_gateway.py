@@ -1,4 +1,4 @@
-"""VEIL stdio gateway for a contract-bound, single-use HTTP tool."""
+"""VEIL MCP gateway for a contract-bound, single-use HTTP tool."""
 import argparse
 from contextlib import closing
 from hashlib import sha256
@@ -173,13 +173,33 @@ def invoke(contract, ledger, subject, handle, *, clock=None):
         return "unavailable"
 
 
+def serve_http(server, connector_token, port):
+    import uvicorn
+    from starlette.responses import Response
+
+    app = server.streamable_http_app(host="127.0.0.1", stateless_http=True, json_response=True,
+                                     max_request_body_size=65536)
+
+    async def authenticated(scope, receive, send):
+        if scope["type"] == "http":
+            tokens = [value for name, value in scope["headers"] if name == b"x-veil-connector-token"]
+            if len(tokens) != 1 or not secrets.compare_digest(tokens[0], connector_token):
+                await Response(status_code=403)(scope, receive, send)
+                return
+        await app(scope, receive, send)
+
+    uvicorn.run(authenticated, host="127.0.0.1", port=port, access_log=False, proxy_headers=False)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for command in ("issue", "serve"):
+    for command in ("issue", "serve", "serve-http"):
         sub = commands.add_parser(command)
         sub.add_argument("--contract", required=True, type=Path)
         sub.add_argument("--ledger", required=True, type=Path)
+        if command == "serve-http":
+            sub.add_argument("--port", type=int, default=8765)
         if command == "issue":
             sub.add_argument("--tenant", required=True)
             sub.add_argument("--member", required=True)
@@ -192,6 +212,10 @@ def main():
         if args.command == "issue":
             print(issue(args.ledger, contract, {"tenant": args.tenant, "member": args.member}, args.ttl))
             return
+        if args.command == "serve-http":
+            connector_token = os.environ.pop("VEIL_CONNECTOR_TOKEN")
+            if not re.fullmatch(r"[a-f0-9]{64}", connector_token) or not 1 <= args.port <= 65535:
+                raise ValueError("invalid HTTP listener configuration")
         subject = {"tenant": os.environ["VEIL_SESSION_TENANT"], "member": os.environ["VEIL_SESSION_MEMBER"]}
         if not all(subject.values()) or not args.ledger.is_file():
             raise ValueError("missing session identity or ledger")
@@ -205,7 +229,10 @@ def main():
         """Run the approved operation using its single-use handle."""
         return invoke(contract, args.ledger, subject, handle)
 
-    server.run()
+    if args.command == "serve-http":
+        serve_http(server, connector_token.encode("ascii"), args.port)
+    else:
+        server.run()
 
 
 if __name__ == "__main__":
