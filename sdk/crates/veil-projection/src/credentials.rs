@@ -57,7 +57,7 @@ fn record(values: &mut BTreeSet<String>, value: &str) {
     }
 }
 
-fn discover_text(text: &str, values: &mut BTreeSet<String>, patterns: &[Regex]) {
+pub(super) fn discover_text(text: &str, values: &mut BTreeSet<String>, patterns: &[Regex]) {
     for pattern in patterns {
         for found in pattern.find_iter(text) {
             record(values, found.as_str());

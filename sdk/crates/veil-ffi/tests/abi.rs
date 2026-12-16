@@ -206,3 +206,25 @@ proptest::proptest! {
         }
     }
 }
+
+#[test]
+fn message_report_is_host_only_and_optional() {
+    let req = r#"{"message":{"body":"pay 123 today","from":"private"}}"#;
+    let cfg = r#"{"message_vocabulary":{"words":["pay"]}}"#;
+    let expected = serde_json::json!({"message":{"body":"pay # [withheld]"}});
+    assert_eq!(call(veil_project, req, cfg), expected);
+    let with_report = r#"{"message_vocabulary":{"words":["pay"]},"include_report":true}"#;
+    assert_eq!(
+        call(veil_project, req, with_report),
+        serde_json::json!({"request":expected, "report":{"vocabulary":1}})
+    );
+    assert!(
+        call(
+            veil_project,
+            "{}",
+            r#"{"payer":"portal","include_report":true}"#
+        )["error"]
+            .is_string()
+    );
+    assert!(call(veil_project, "{}", "{}")["error"].is_string());
+}

@@ -67,10 +67,10 @@
   "mutations": {
     "browser": "1e6df30a6550511ef18f3b6d7eb4c6ec5d803f3316e1026097145a0f8830d4dd",
     "veil-adapter-cdp": "ea6b3ff27407848e40cc723b03f18fd1918e44b2fd91b46d8bc6788bad6c418c",
-    "veil-ffi": "c4e9e15fb40bb4abb984dcf10001322bfbb0c45420f7008437d9d2e32e6e5e1c",
+    "veil-ffi": "b66a4c94b67ccb5bd321764892c0f719b1a0c188666e837672776b02c1e024b3",
     "veil-grant": "162cabf13188c4686c80abe4eb334ed6df144b4980c756a54bfbaa1a68742a3c",
     "veil-policy": "fdffa99c5a0a4f4f628d7fdf42197c279194752d0d6864b9911711177c29cfb6",
-    "veil-projection": "64e0b14d0262ca4cfd80506e66baddc9b1709b36b75bdd62ad50adb156398be4",
+    "veil-projection": "62ad797c3c7eff4cc60d8471918c9f965e595da68363cb921589b21ed6fa8b6f",
     "veil-vault": "9204fb00f6078cd5f3c3eb14b5b20d957db2a0dacce990d5425a7c494353776a",
     "veil-vault-wasm": "119d1923406aeaa88db9d7fa1722f452bcc2661efce442ed900a27393b7e8cbc",
     "veil-worker": "fa01ae2055615f205ec9a281a80570d14879046f6462d0f6b46ee23e39e8047e"

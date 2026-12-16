@@ -221,6 +221,7 @@ pub struct Projection {
     vocabulary: std::sync::Arc<Vocabulary>,
     policy: Option<Policy>,
     sensitive_patterns: Vec<regex::Regex>,
+    message: crate::message::MessagePolicy,
     page_text_aware: bool,
     /// (raw value, handle) pairs applied by `tokenize`, longest value first so a value that is a
     /// substring of another cannot shadow it.
@@ -267,6 +268,7 @@ impl Projection {
             form,
             vocabulary,
             sensitive_patterns: Vec::new(),
+            message: crate::message::MessagePolicy::default(),
             policy: None,
             page_text_aware: false,
             tokens,
@@ -302,6 +304,7 @@ impl Projection {
             form: HandleForm::Typed,
             vocabulary,
             sensitive_patterns: Vec::new(),
+            message: crate::message::MessagePolicy::default(),
             policy,
             page_text_aware,
             tokens,
@@ -328,6 +331,7 @@ impl Projection {
             form,
             vocabulary,
             sensitive_patterns: Vec::new(),
+            message: crate::message::MessagePolicy::default(),
             policy: Some(policy),
             page_text_aware: false,
             tokens,
@@ -553,9 +557,31 @@ impl Projection {
         out
     }
 
+    /// Configure the independent plaintext message vocabulary and compile prose label rules.
+    ///
+    /// # Errors
+    /// Returns an error if the combined label expression exceeds the regex engine limits.
+    pub fn with_message_vocabulary(
+        mut self,
+        config: &crate::MessageVocabulary,
+    ) -> Result<Self, regex::Error> {
+        self.message = crate::message::MessagePolicy::new(config, self.policy.as_ref())?;
+        Ok(self)
+    }
+
+    /// Project an email and return content-free rule counts for the host.
+    #[must_use]
+    pub fn project_message(&self, message: &Json) -> (Json, crate::MessageReport) {
+        self.message
+            .project(message, &self.tokens, &self.sensitive_patterns)
+    }
+
     /// Project one request, given as JSON in the engine's own key order.
     #[must_use]
     pub fn project(&self, request: &Json) -> Json {
+        if let Some(message) = request.get("message") {
+            return self.project_message(message).0;
+        }
         let selected = crate::schema::request(request);
         let sanitized = crate::credentials::sanitize(
             &selected,

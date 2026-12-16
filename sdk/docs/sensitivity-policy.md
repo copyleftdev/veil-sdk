@@ -77,3 +77,35 @@ assert result["questions"]["operation"]["instructions"]["goal"] == (
 ```
 
 Test each rule with a private example, an echo in an instruction, and a similar public value that should survive. An unlabelled value with no matching format or registered token can remain visible in admitted text. If a later request contains only the echo, that request needs its own identifying context or a registered token. These rules govern the judge’s view. The vault grant separately controls release to a destination. [How a release works](release-model.md)
+
+## Project a plaintext email
+
+A payment classifier needs words such as *wire* and *balance*. It can make its decision without seeing the account number. Pass decoded plaintext in a top-level `message` object. The projector reads the string fields `subject` and `body`. Set `message_vocabulary.include_sender_name` to `true` to project the optional `sender_name` field with the same rules. Headers, address fields, attachments and other request properties are omitted.
+
+```python
+import veil
+
+config = {
+    "message_vocabulary": {
+        "words": ["wire", "the", "balance", "account", "number", "today", "rose", "baker"],
+        "exclusions": ["Rose Baker"],
+    },
+    "policy": '"Account number" sensitive',
+    "include_report": True,
+}
+result = veil.project({"message": {
+    "subject": "Wire the balance today",
+    "body": "Rose Baker. Account number: 7620315498.",
+}}, config)
+
+assert result["request"]["message"]["body"] == "[withheld]. Account number: [withheld]."
+assert result["report"] == {"exclusion": 2, "label": 1}
+```
+
+Load `words` from a trusted general word list, one word per entry. A name such as *Rose Baker* consists entirely of dictionary words. Supply personnel and place names in `exclusions`; each constituent word is excluded everywhere, case-insensitively. The dictionary alone cannot recognize a private name it admits. An empty effective vocabulary withholds each nonempty field in full.
+
+Projection keeps admitted words in order, shapes runs of digits to `#`, and collapses consecutive withheld tokens separated by whitespace. Sensitive, identifier and quasi-identifier labels are matched case-insensitively inside prose. A label at line end also covers the value on the following line. Values end at a comma, semicolon, sentence boundary or line ending. The projector looks for plain email addresses, credential assignments, configured `sensitive_patterns`, and registered `tokens` across the selected fields before admitting any words. A literal echo in the subject receives the same protection as the original in the body. Registered handles are caller-supplied public strings.
+
+By default `veil.project` and C's `veil_project` return just the projected request. With `include_report`, send only `result["request"]` to the judge. The host can log `result["report"]` or use it to block a send. Counts describe the selected substitutions before adjacent placeholders collapse. A registered handle takes priority for an identical discovered value. Overlapping protected spans are withheld as one span and counted under the first match. Use the total if any substitution should block a send. Missing counts are zero. A `limit` count records a field withheld in full. The input limit is 128 KiB of selected text per message, with at most 131,072 overlapping protected spans per field. An empty report means no counted rule fired. It provides no assurance about an unconfigured name or private meaning conveyed by ordinary words.
+
+The [email projection regression](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/bindings/python/tests/test_email_projection.py) runs synthetic payment requests and routine mail through the binding. It checks planted values, expected verdicts, and an absolute probability tolerance of 0.05 against the same offline classifier on the original text. Repeat the comparison on held-out mail with your own classifier before setting a deployment threshold.
