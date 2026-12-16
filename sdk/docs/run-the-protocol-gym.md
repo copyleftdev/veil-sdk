@@ -38,3 +38,8 @@ A successful command exits zero and writes one JSON row per case under `cases`. 
 | Connection closed after delivery | The next call returns `lease_consumed`. Billing still has one receipt. |
 
 Every case that reaches billing retries the handle after restarting the gateway. A TLS fixture accepts a request with its trusted certificate and records zero requests when the certificate is untrusted. The suite also tests expiry during a delayed Vault read, verifies recovery from a failed Vault read and runs a second tool contract against a different HTTP path and result field. The evidence covers local stdio, HTTP and HTTPS loopback services, and the checked-out gateway code.
+
+
+## Simulate a UiPath Remote MCP connector
+
+Run `uv run --script sdk/scripts/protocol_gym.py --remote-lookup` to check the direct HTTP gateway and the simulated Orchestrator proxy. Inspect `orchestrator_proxy.lost_reply_receipts` for the independently observed delivery count and `replay_after_gateway_restart` for the retry outcome. The report labels the local simulation separately from tenant qualification. [Fixture behavior and UiPath setup](mcp-gateway.md#verify-a-database-backed-lookup-locally)

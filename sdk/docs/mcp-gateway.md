@@ -83,7 +83,11 @@ Use this route when an agent needs a named operation such as `invoice_status(han
 uv run --script sdk/scripts/protocol_gym.py --remote-lookup
 ```
 
-The disposable gym uses a real Vault server, the MCP client over loopback HTTP, and a billing service backed by SQLite. Two tenants share an account identifier but have different invoice statuses. The billing service binds its authenticated tenant and account to a parameterized query. VEIL returns the permitted status and withholds the private note included in the service response. The gym checks connector authentication, subject mismatch, the independent destination receipt, replay after restart, and synthetic values in the response and gateway logs. Core CI retains **remote-lookup** with the tested revision. The application owns the database connection and tenant predicate. A direct SQL adapter, a hosted UiPath trace, and a production TLS deployment are outside this local test.
+The direct test runs an MCP client, VEIL, a disposable Vault server and a SQLite-backed billing service. Two tenants share an account identifier and have different invoice statuses. The billing service binds its authenticated tenant and account to a parameterized query. VEIL returns the permitted status and withholds the private note included in the service response.
+
+The same command runs a **UiPath Remote MCP contract simulation**. A loopback proxy models a configured Orchestrator endpoint and resolves a synthetic `%ASSETS/VeilConnectorToken%` header. The gym observes the HTTP requests on each hop. It checks that the caller token stops at the proxy, the connector token reaches VEIL, and the billing bearer reaches the billing service. A missing asset or unauthenticated caller prevents forwarding. These are fixture refusal cases; their HTTP status codes describe the simulator. [UiPath forwarding contract](https://docs.uipath.com/orchestrator/automation-cloud/latest/user-guide/mcp-server-types)
+
+For a fresh handle, the proxy reads the successful `paid` reply from VEIL and closes the client connection before returning it. The client observes the disconnect. Retrying that handle through the proxy after a gateway restart returns `lease_consumed`; the billing service records exactly one receipt for that operation. CI retains the direct result and the `orchestrator_proxy` observations in the **remote-lookup** artifact. This local run leaves hosted folder permissions, real asset resolution, UiPath trace retention and production TLS unverified.
 
 ## When a retry is safe
 
