@@ -1,4 +1,4 @@
-//! Delayed browser echoes with an independent DOM witness and a paired-transcript oracle.
+//! Immediate and delayed browser echoes with an independent DOM witness and a paired-transcript oracle.
 use std::convert::Infallible;
 
 #[path = "../support/cascade_seed.rs"]
@@ -12,7 +12,7 @@ use veil_adapter_cdp::{Cdp, CdpAdapter};
 use veil_grant::{Lease, Sink, Subject};
 use veil_projection::{Json, Projection, Vocabulary};
 use veil_vault::Vault;
-use veil_worker::{Decision, Goal, Judge, Outcome, Worker};
+use veil_worker::{Decision, Goal, Judge, Outcome, Worker, WorkerError};
 
 const ROWS: usize = 96;
 const FIXTURE: &str = include_str!("../fixtures/delayed-echo.js");
@@ -53,12 +53,21 @@ impl Judge for Recorder<'_> {
     }
 }
 
-async fn trial(chrome: &Chrome, row: usize, delay: usize, secret: &str) -> Vec<Value> {
+async fn trial(
+    chrome: &Chrome,
+    row: usize,
+    delay: usize,
+    field_type: &str,
+    secret: &str,
+) -> Vec<Value> {
     let mut browser = WsCdp::connect(&chrome.ws_url).await.unwrap();
     let mut adapter = CdpAdapter::attach(WsCdp::connect(&chrome.ws_url).await.unwrap())
         .await
         .unwrap();
-    adapter.goto("data:text/html,<title>Queue</title><form method=post><input aria-label=Reference></form><button>Next</button>").await.unwrap();
+    let page = format!(
+        "data:text/html,<title>Queue</title><form method=post><input type={field_type} aria-label=Reference></form><button>Next</button><input aria-label=Preview readonly>"
+    );
+    adapter.goto(&page).await.unwrap();
     let schedule = json!({"row":row, "delay":delay, "count":ROWS});
     browser
         .eval(format!("({FIXTURE})({schedule})"))
@@ -87,7 +96,7 @@ async fn trial(chrome: &Chrome, row: usize, delay: usize, secret: &str) -> Vec<V
         },
     );
     let vocabulary = Vocabulary::from_crawl(
-        r#"{"sessions":[{"payer":"gym","units":["Available","Reference","Next","Queue"]}]}"#,
+        r#"{"sessions":[{"payer":"gym","units":["Available","Reference","Next","Queue","Preview"]}]}"#,
         1.0,
         1,
     )
@@ -107,9 +116,27 @@ async fn trial(chrome: &Chrome, row: usize, delay: usize, secret: &str) -> Vec<V
         Goal::FreeText("Review the queue".into()),
     )
     .filling("Reference", handle);
+    // Stop exactly after the approved fill so the witness precedes the next observation.
+    assert!(matches!(worker.run(1).await, Err(WorkerError::Budget)));
+    let raw = browser
+        .eval("({ field: document.forms[0].elements[0].value, preview: document.querySelector('[aria-label=Preview]').value, text: document.body.innerText })".into())
+        .await
+        .unwrap();
+    assert!(
+        raw["field"] == secret && raw["preview"] == secret,
+        "expected both raw field values"
+    );
+    assert!(
+        raw["text"]
+            .as_str()
+            .unwrap()
+            .lines()
+            .any(|line| line == secret),
+        "expected a visible raw echo"
+    );
     assert_eq!(
         worker
-            .run(u32::try_from(clicks + 2).unwrap())
+            .run(u32::try_from(clicks + 1).unwrap())
             .await
             .unwrap(),
         Outcome::Done
@@ -129,7 +156,25 @@ async fn trial(chrome: &Chrome, row: usize, delay: usize, secret: &str) -> Vec<V
         );
         let state = &request["state"];
         let click = i.saturating_sub(1);
-        let row_echo = click == delay;
+        let after_fill = i == 1;
+        let row_echo = after_fill || click == delay;
+        let preview = state["elements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|element| element["label"] == "Preview")
+            .expect("public preview control");
+        if after_fill {
+            assert_eq!(preview["value"], "[filled]");
+            let expected = if field_type == "password" {
+                "•••••"
+            } else {
+                "[filled]"
+            };
+            assert_eq!(state["elements"][0]["value"], expected);
+        } else {
+            assert!(preview["value"].is_null());
+        }
         let title_echo = click == delay + 1;
         let replay = click == delay + 3;
         if click > 0 {
@@ -170,26 +215,27 @@ async fn delayed_canary_cascades_through_browser_observations() {
         let mut rng = cascade_seed::seeded_rng();
         let random_case = (rng.random_range(0..ROWS), rng.random_range(2..=12));
         let mut inventory = Vec::new();
-        for (row, delay) in [(0, 2), (ROWS / 2, 4), (ROWS - 1, 3), random_case] {
+        for (row, delay, field_type) in [
+            (0, 2, "password"), (ROWS / 2, 4, "text"), (ROWS - 1, 3, "password"),
+            (random_case.0, random_case.1, "text"),
+        ] {
             let [a, b] = cascade_seed::canaries(&mut rng);
-            let first = trial(&chrome, row, delay, &a).await;
+            let first = trial(&chrome, row, delay, field_type, &a).await;
             // Replay the same public walk in a fresh browser process.
             let fresh = Chrome::launch(0).unwrap();
-            let second = trial(&fresh, row, delay, &format!("δοκιμή-{b}-long")).await;
+            let second = trial(&fresh, row, delay, field_type, &format!("δοκιμή-{b}-long")).await;
+            let paired_transcripts_equal = first == second;
+            assert!(paired_transcripts_equal, "model requests differed at row {row}, delay {delay}");
             inventory.push(
-                json!({"row":row, "delay":delay, "requests_per_run":first.len(),
-                                  "field_receipts_per_run":1, "processes_per_pair":2}),
-            );
-            assert!(
-                first == second,
-                "model requests differed at row {row}, delay {delay}"
+                json!({"row":row, "delay":delay, "field_type":field_type, "requests_per_run":first.len(),
+                                  "field_receipts_per_run":1, "processes_per_pair":2, "paired_transcripts_equal":paired_transcripts_equal}),
             );
         }
         if let Ok(path) = std::env::var("VEIL_CASCADE_BROWSER_REPORT") {
             let seed = std::env::var("VEIL_CASCADE_SEED").expect("provide seed to record evidence");
             std::fs::write(
                 path,
-                json!({"generator":1, "revision":std::env::var("GITHUB_SHA").ok(), "seed":seed, "rows":ROWS,
+                json!({"generator":2, "revision":std::env::var("GITHUB_SHA").ok(), "seed":seed, "rows":ROWS,
                                        "boundary":"Chromium DOM, judge requests, field writes",
                                        "schedules":inventory})
                 .to_string(),

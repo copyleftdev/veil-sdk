@@ -46,7 +46,9 @@ Releases starting with v0.1.3 include attestations for the Linux archive and pro
 
 The authentication chaos gym exercises browser sign-in, SSO, virtual passkeys, and workload tokens. All 15 cases passed at `5797ce0`. With a revoked session, billing refused a fresh gateway request with HTTP 401. During an issuer outage, billing returned HTTP 503. The MCP caller saw `unavailable` in both cases. [Read the results and reproduce the run](https://copyleftdev.github.io/veil-sdk/authentication-gym/#read-a-verified-run)
 
-A protected fill has two observable outcomes. The model can choose the field without seeing the secret, and the approved field receives the exact value. The gym checks both. It also replaces fields during a provider read and drops browser acknowledgments to test when a single-use grant can be retried.
+A protected fill has two observable outcomes. The model can choose the field without seeing the secret, and the approved field receives the exact value. The browser gym checks both, then has the page copy the filled value into a visible row and a preview field. It records the next model request and repeats the walk with a different secret. Both runs must produce the same model requests and preserve the public rows. [Reproduce the post-fill test](sdk/docs/testing-philosophy.md#delayed-browser-echoes)
+
+The gym also replaces fields during a provider read and drops browser acknowledgments to test when a single-use grant can be retried.
 
 The scripted Tower repeats 21 scenarios across 200 seeds and records known limits separately from regressions. From `sdk/`, run `cargo test --locked -p veil-gym --test climb` to reproduce the sweep. [Read the testing philosophy](https://copyleftdev.github.io/veil-sdk/testing-philosophy/) · [Inspect the harness](sdk/crates/veil-gym/tests/climb.rs)
 
