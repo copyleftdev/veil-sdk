@@ -1,8 +1,7 @@
 //! Immediate and delayed browser echoes with an independent DOM witness and a paired-transcript oracle.
 use std::convert::Infallible;
 
-#[path = "../support/cascade_seed.rs"]
-mod cascade_seed;
+use super::cascade_seed;
 
 use rand::Rng;
 use serde_json::{Value, json};

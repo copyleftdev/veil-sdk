@@ -16,6 +16,7 @@ INPUTS = {
     "review": "boundary-review/boundary-review.json",
     "formal": "formal-verdicts/formal.json",
     "security": "candidate-scans/security.json",
+    "post-submit": "cascade-histories/post-submit.json",
     "cascade-browser": "cascade-histories/browser.json",
     "cascade-parameters": "cascade-histories/browser-parameters.json",
     "email": "cascade-histories/email.json",
@@ -126,6 +127,14 @@ def validate_browser(report, params, commit):
             "fixed browser schedules differ")
 
 
+def validate_post_submit(report, seed, commit):
+    require(set(report) == {"revision", "seed", "case", "requests_per_run", "paired_transcripts_equal"}
+            and report["revision"] == commit and report["seed"] == seed
+            and report["case"] == "post-submit-error-banner"
+            and type(report["requests_per_run"]) is int and report["requests_per_run"] == 3
+            and report["paired_transcripts_equal"] is True, "invalid post-submit browser evidence")
+
+
 def validate(data, commit, cat):
     require(set(data) == set(INPUTS) | {"mutation-" + k for k in cat["mutations"]}, "suite inventory differs")
     summary = {}
@@ -177,6 +186,8 @@ def validate(data, commit, cat):
     params = data["cascade-parameters"]
     validate_browser(browser, params, commit)
     record("cascade-browser", [f"{i}/{r['row']}/{r['delay']}" for i,r in enumerate(browser["schedules"])])
+    validate_post_submit(data["post-submit"], params["seed"], commit)
+    record("post-submit", [data["post-submit"]["case"]])
     graph = data["cascade-projection"]
     require(graph["generator"] == 1 and graph["controls"] == ["private-echo","public-utility"] and "failure" not in graph,
             "projection oracle failed")

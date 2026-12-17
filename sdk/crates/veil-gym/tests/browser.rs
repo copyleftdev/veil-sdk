@@ -162,8 +162,14 @@ async fn evaluation_errors_keep_the_page_exception_out_of_diagnostics() {
     assert_eq!(cdp.eval("2+2".into()).await.unwrap(), 4);
 }
 
+#[path = "support/cascade_seed.rs"]
+mod cascade_seed;
+
 #[path = "browser/delayed_echo.rs"]
 mod delayed_echo;
 
 #[path = "browser/egress.rs"]
 mod egress;
+
+#[path = "browser/post_submit.rs"]
+mod post_submit;

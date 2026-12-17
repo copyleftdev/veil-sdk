@@ -181,6 +181,24 @@ Run the case from `sdk/` with the browser gym’s Chromium installation:
 cargo test --locked -p veil-gym --features browser --test browser delayed_canary
 ```
 
+### A validation error after submission
+
+A login page can echo a password after the original form is gone. In this Chromium trial the worker fills a synthetic password and clicks Submit. A loopback server receives the native POST and returns HTTP 422 with the submitted value in a visible error banner. A separate browser connection waits for the response page to render and checks its HTTP status and banner text before the worker takes its next turn.
+
+| Observer | Required result |
+| --- | --- |
+| Form destination | Exactly one POST contains the password chosen for that run. |
+| Browser witness | The alert displays `Validation failed` followed by that same password. |
+| Scripted judge | The next request shows `Validation failed`, `[withheld]`, and a visible `Retry` control. No request contains the canary. |
+
+The gym repeats the login in a fresh Chromium process with a different password. All three judge requests must match across the two runs. This tests a server-rendered error page passed through the worker’s projection. A host that sends screenshots or raw accessibility trees to its model needs to verify those inputs separately.
+
+From `sdk/`, run the following command. To reproduce a CI run, check out its revision and use the `seed` from `cascade-histories/post-submit.json` as `VEIL_CASCADE_SEED`.
+
+```sh
+cargo test --locked -p veil-gym --features browser --test browser post_submit
+```
+
 ### Seeded cascades
 
 The projection gym runs a two-node case, a 100,000-node chain, and a randomly sized graph between those limits. In the long chain, every node receives its predecessor’s value. Only a randomly placed row and the final row echo the secret. In the variable graph, a node can forward its predecessor’s value, clear it, or replay an older receipt. The last node replays the original receipt.

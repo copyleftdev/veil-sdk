@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 
-from assurance_manifest import assemble, read, validate, validate_browser, validate_email, validate_email_cascade, CATALOG
+from assurance_manifest import assemble, read, validate, validate_browser, validate_email, validate_email_cascade, validate_post_submit, CATALOG
 
 
 def refuses(call):
@@ -15,7 +15,7 @@ def refuses(call):
     raise AssertionError("invalid evidence was accepted")
 
 
-def check_browser_controls(report, params, revision):
+def check_browser_controls(report, params, revision, post_submit):
     validate_browser(report, params, revision)
     for edit in [
         lambda r: r.update(generator=1),
@@ -30,6 +30,11 @@ def check_browser_controls(report, params, revision):
         edit(damaged)
         refuses(lambda: validate_browser(damaged, params, revision))
     refuses(lambda: validate_browser(report, dict(params, topology="delayed-browser-echo"), revision))
+    validate_post_submit(post_submit, params["seed"], revision)
+    for edit in ({"requests_per_run": 2}, {"paired_transcripts_equal": False}, {"seed": ""},
+                 {"revision": ""}, {"raw_banner": "unexpected capture"}):
+        refuses(lambda: validate_post_submit(dict(post_submit, **edit), params["seed"], revision))
+
 
 
 def check_email_controls(report, revision):
@@ -76,6 +81,7 @@ def main():
     cat = read(CATALOG)
     for edit in [
         lambda d: d.pop("auth"),
+        lambda d: d.pop("post-submit"),
         lambda d: d.pop("email"),
         lambda d: d.pop("email-cascade"),
         lambda d: d["protocol"]["cases"].pop(),
@@ -113,7 +119,7 @@ def main():
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--browser"]:
-        check_browser_controls(read(Path(sys.argv[2])), read(Path(sys.argv[3])), sys.argv[4])
+        check_browser_controls(read(Path(sys.argv[2])), read(Path(sys.argv[3])), sys.argv[4], read(Path(sys.argv[5])))
     elif sys.argv[1:2] == ["--email-only"]:
         check_email_controls(read(Path(sys.argv[2])), sys.argv[3])
     elif sys.argv[1:2] == ["--email-cascade"]:
