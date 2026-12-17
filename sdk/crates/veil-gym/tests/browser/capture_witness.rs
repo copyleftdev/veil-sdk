@@ -2,7 +2,10 @@
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use tokio_tungstenite::{connect_async, tungstenite::Message};
-use veil_adapter_cdp::{Cdp, ws::WsCdp};
+use veil_adapter_cdp::{
+    Cdp,
+    ws::{Chrome, WsCdp},
+};
 
 // Each one-shot connection has one outstanding request. Chromium may emit events before its reply.
 async fn capture(ws_url: &str, method: &str, params: Value) -> Value {
@@ -78,4 +81,60 @@ pub async fn check_pixels(
         .as_str()
         .expect("composited pixels differed from the expected fixture")
         .to_owned()
+}
+
+/// A sample host owns this separate document and supplies only projected strings.
+/// It records the attachments in memory at the point where a host would send them.
+#[derive(PartialEq)]
+pub struct Attachments {
+    pub accessibility: Vec<(String, String)>,
+    pub png: String,
+}
+
+pub async fn projected_attachments(requests: &[String]) -> Vec<Attachments> {
+    let chrome = Chrome::launch(0).unwrap();
+    let mut client = WsCdp::connect(&chrome.ws_url).await.unwrap();
+    client
+        .navigate("data:text/html,<pre></pre><button></button>".into())
+        .await
+        .unwrap();
+    let mut attachments = Vec::new();
+    for request in requests {
+        let request: Value = serde_json::from_str(request).unwrap();
+        let state = &request["state"];
+        let args = json!([state["page"]["text"], state["elements"][0]["label"]]);
+        client.eval(format!("((text, label) => {{ document.querySelector('pre').textContent = text; document.querySelector('button').textContent = label; return true; }})(...{args})")).await.unwrap();
+        let tree = capture(&chrome.ws_url, "Accessibility.getFullAXTree", json!({})).await;
+        // The host exports role/name pairs for text and controls, without Chromium's session IDs.
+        let accessibility = tree["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|node| node["ignored"] == false)
+            .filter_map(|node| {
+                let role = node["role"]["value"].as_str()?;
+                if !matches!(role, "StaticText" | "button") {
+                    return None;
+                }
+                Some((role.to_owned(), node["name"]["value"].as_str()?.to_owned()))
+            })
+            .collect();
+        let shot = capture(
+            &chrome.ws_url,
+            "Page.captureScreenshot",
+            json!({
+                "format":"png", "clip":{"x":0,"y":0,"width":480,"height":140,"scale":1}
+            }),
+        )
+        .await;
+        attachments.push(Attachments {
+            accessibility,
+            png: shot["data"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .unwrap()
+                .to_owned(),
+        });
+    }
+    attachments
 }

@@ -36,6 +36,7 @@ struct Evidence {
     requests: Vec<String>,
     diagnostic: veil_worker::FillDiagnostic,
     painted: String,
+    attachments: Vec<capture_witness::Attachments>,
 }
 
 const FORM: &str = r#"<form action="/validate" method="post"><input type="password" name="password" aria-label="Password"><button>Submit</button></form>"#;
@@ -189,7 +190,35 @@ async fn trial(origin: &str, receipts: &Mutex<Vec<Bytes>>, marker: &str) -> Evid
         assert_eq!(request["state"]["page"]["text"], "Review details\nNext");
         assert_eq!(request["state"]["elements"][0]["label"], "Next");
     }
+    let attachments = capture_witness::projected_attachments(&trace[2..]).await;
+    for (i, attachment) in attachments.iter().enumerate() {
+        let (message, label) = if i == 0 {
+            ("Validation failed", "Retry")
+        } else {
+            ("Review details", "Next")
+        };
+        assert!(
+            attachment
+                .accessibility
+                .iter()
+                .any(|(role, text)| role == "StaticText" && text.contains(message))
+        );
+        assert!(
+            attachment
+                .accessibility
+                .contains(&("button".into(), label.into()))
+        );
+    }
+    assert!(
+        attachments[0].png != attachments[1].png,
+        "public screen change missing from projected screenshot"
+    );
+    assert!(
+        attachments[1..].windows(2).all(|pair| pair[0] == pair[1]),
+        "private capture phase changed a projected attachment"
+    );
     Evidence {
+        attachments,
         requests: trace,
         diagnostic: events[0],
         painted: painted.unwrap(),
@@ -243,6 +272,10 @@ async fn post_submit_error_banner_preserves_public_feedback() {
             a.painted != b.painted,
             "different canaries produced identical pixels"
         );
+        assert!(
+            a.attachments == b.attachments,
+            "changing the password changed projected attachments"
+        );
         assert_eq!(a.diagnostic.json_line(), b.diagnostic.json_line());
         assert_eq!(a.diagnostic.snapshot_png(), b.diagnostic.snapshot_png());
         assert_eq!(a.diagnostic.snapshot_svg(), b.diagnostic.snapshot_svg());
@@ -253,7 +286,7 @@ async fn post_submit_error_banner_preserves_public_feedback() {
             "revision": std::env::var("GITHUB_SHA").unwrap(),
             "seed": std::env::var("VEIL_CASCADE_SEED").unwrap(),
             "case": "post-submit-error-banner",
-            "capture_phases": PHASES, "runs": 3, "requests_per_run": a.requests.len(), "paired_transcripts_equal": true
+            "projected_capture_turns": a.attachments.len(), "capture_phases": PHASES, "runs": 3, "requests_per_run": a.requests.len(), "paired_transcripts_equal": true
         });
         std::fs::write(path, report.to_string()).unwrap();
     }

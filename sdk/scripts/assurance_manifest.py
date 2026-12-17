@@ -128,10 +128,11 @@ def validate_browser(report, params, commit):
 
 
 def validate_post_submit(report, seed, commit):
-    require(set(report) == {"revision", "seed", "case", "runs", "capture_phases", "requests_per_run", "paired_transcripts_equal"}
+    require(set(report) == {"revision", "seed", "case", "runs", "capture_phases", "projected_capture_turns", "requests_per_run", "paired_transcripts_equal"}
             and report["revision"] == commit and report["seed"] == seed
             and report["case"] == "post-submit-error-banner"
             and report["capture_phases"] == ["clear", "description", "pixels", "both", "clear", "both"]
+            and type(report["projected_capture_turns"]) is int and report["projected_capture_turns"] == 7
             and type(report["runs"]) is int and report["runs"] == 3
             and type(report["requests_per_run"]) is int and report["requests_per_run"] == 9
             and report["paired_transcripts_equal"] is True, "invalid post-submit browser evidence")

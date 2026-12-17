@@ -201,7 +201,9 @@ After the judge clicks Retry, a review screen shows the same public instructions
 
 Three fresh browser sessions use the original synthetic password, a same-length variant with one changed glyph, and a different-length password. The painted pixels must change for each variant. Two planted fixture faults separately suppress the accessibility description and the drawn text. Each must fail its own witness assertion, even though the judge transcript stays clean. A third fault changes only the Next button’s focus for the one-glyph variant. The full request comparison must catch that difference even though no password appears in the request.
 
-The raw tree and screenshot serve as local witnesses. CI publishes the seed, revision, phases, counts and transcript verdict. A host that attaches its own full-page pixels or accessibility tree to a model request has an additional output path to test.
+The test also exercises a sample host that needs image and accessibility attachments. A second Chromium process draws a small view using only the projected page text and button label. For each of the seven turns from the validation banner onward, the host captures a PNG and exports accessible text and button names. Moving from the error to the review screen must change the PNG and expose the new instructions and control. Changing the password must preserve the exact PNG bytes and accessibility records on every corresponding turn. [Inspect the sample host and capture witnesses](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/crates/veil-gym/tests/browser/capture_witness.rs)
+
+The original page’s raw tree and screenshot serve as local witnesses. CI publishes the seed, revision, phases, counts and transcript verdict. A host that attaches its own full-page pixels or accessibility tree to a model request has an additional output path to test.
 
 From `sdk/`, run the following command. To reproduce a CI run, check out its revision and use the `seed` from `cascade-histories/post-submit.json` as `VEIL_CASCADE_SEED`.
 
