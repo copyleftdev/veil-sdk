@@ -11,6 +11,8 @@ What should the agent be able to do, and what may it learn? A browser worker can
 
 VEIL runs in your application before it calls a model. For a frontier chat model, build the provider’s message from the projected view. For TypeSafe AI’s Jev, use that view as the state for a typed decision. Your application owns the provider call. Adding raw page text, screenshots, or tool output to that call gives the model another source of data.
 
+For browser integrations, send the projected observation on every turn, including the first one after a successful fill. The Chromium gym tests a page that immediately copies the filled value into visible text and a preview field. [Inspect the next model request](testing-philosophy.md#delayed-browser-echoes)
+
 The portal walk checks the projected view at seven checkpoints. The Python binding also tests token replacement in a Jev-shaped request. Both checks run locally. [Watch the portal walk](testing-philosophy.md#ascent-walkthrough) · [Inspect the Python fixture](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/bindings/python/tests/test_veil.py) · [TypeSafe AI’s introduction to Jev](https://typesafe.ai/blog/introducing-system-one-models-and-jev)
 
 ## Classify inbound email

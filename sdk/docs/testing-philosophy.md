@@ -167,9 +167,13 @@ cargo test --locked -p veil-gym --features browser --test browser post_fill_egre
 
 ### Delayed browser echoes
 
-An approved form receives a synthetic reference once. Several clicks later, the page echoes the reference among 96 public queue rows, moves it into the page title, clears it for one observation, then replays the cached value as a field label. Fixed schedules cover the first, middle, and last rows. Each run adds a seeded row and delay and generates a fresh pair of synthetic values for every schedule. The fixture takes the reference from the actual filled field.
+An approved form receives a synthetic secret once. The gym exercises both password and ordinary text fields. On the input event, the fixture immediately copies the filled value into a visible queue row and a read-only preview field. Before the worker observes the page again, a separate Chromium connection checks both raw field values and the rendered page text. On the very next judge request, the row must read `[withheld]`, the preview must read `[filled]`, and the other 95 rows must remain readable.
 
-A separate Chromium connection reads the field receipt and the page’s record of each echo. The scripted judge records every request the worker hands it. The test checks that public rows stay readable, the echoed value is withheld, and changing only the synthetic reference leaves the full sequence of judge requests identical. This case covers the browser worker’s structured observations. Screenshots and external service logs are outside its scope.
+The first click clears both echoes. Several clicks later, the page echoes the same value among 96 public queue rows, moves it into the page title, clears it for one observation, then replays the cached value as a field label. Fixed schedules cover the first, middle, and last rows. Each run adds a seeded row and delay and generates a fresh pair of synthetic values for every schedule.
+
+The scripted judge records every request the worker hands it. For each schedule, a second run uses a different synthetic secret. The complete request sequences must match, including the turns when the echo disappears and returns. This checks the worker’s structured observations. Applications that attach raw DOM captures, screenshots, or external logs to a model request introduce separate inputs.
+
+In the CI artifact `cascade-histories`, `browser.json` records the field type, row, delay, request and receipt counts, and whether the paired transcripts matched. `browser-parameters.json` records the seed and revision. To reproduce a schedule set, check out that revision, set `VEIL_CASCADE_SEED` to the recorded seed, and run the command below. Both reports use browser generator version 2. [Candidate evidence checks](sdk-releases.md#mutation-and-candidate-evidence)
 
 Run the case from `sdk/` with the browser gym’s Chromium installation:
 

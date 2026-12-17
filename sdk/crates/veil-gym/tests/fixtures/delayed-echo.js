@@ -9,8 +9,13 @@
     return item;
   });
   const target = rows[row];
+  const preview = document.querySelector("[aria-label=Preview]");
   const receipts = window.receipts = [];
-  field.addEventListener("input", () => receipts.push(field.value));
+  field.addEventListener("input", () => {
+    receipts.push(field.value);
+    target.textContent = field.value;
+    preview.value = field.value;
+  });
   const samples = window.samples = [];
   let turn = 0;
   let cached;
@@ -19,6 +24,8 @@
     if (turn === 1) {
       cached = field.value;
       field.value = "";
+      preview.value = "";
+      target.textContent = "Available";
     }
     if (turn === delay) target.textContent = cached;
     if (turn === delay + 1) {

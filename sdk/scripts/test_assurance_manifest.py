@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 
-from assurance_manifest import assemble, read, validate, validate_email, validate_email_cascade, CATALOG
+from assurance_manifest import assemble, read, validate, validate_browser, validate_email, validate_email_cascade, CATALOG
 
 
 def refuses(call):
@@ -13,6 +13,23 @@ def refuses(call):
     except (ValueError, KeyError):
         return
     raise AssertionError("invalid evidence was accepted")
+
+
+def check_browser_controls(report, params, revision):
+    validate_browser(report, params, revision)
+    for edit in [
+        lambda r: r.update(generator=1),
+        lambda r: r["schedules"].pop(),
+        lambda r: r["schedules"][0].pop("field_type"),
+        lambda r: r["schedules"][0].update(field_type="text"),
+        lambda r: r["schedules"][0].update(paired_transcripts_equal=False),
+        lambda r: r["schedules"][-1].update(row=96),
+        lambda r: r["schedules"][0].update(field_receipts_per_run=True),
+    ]:
+        damaged = copy.deepcopy(report)
+        edit(damaged)
+        refuses(lambda: validate_browser(damaged, params, revision))
+    refuses(lambda: validate_browser(report, dict(params, topology="delayed-browser-echo"), revision))
 
 
 def check_email_controls(report, revision):
@@ -95,7 +112,9 @@ def main():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--email-only"]:
+    if sys.argv[1:2] == ["--browser"]:
+        check_browser_controls(read(Path(sys.argv[2])), read(Path(sys.argv[3])), sys.argv[4])
+    elif sys.argv[1:2] == ["--email-only"]:
         check_email_controls(read(Path(sys.argv[2])), sys.argv[3])
     elif sys.argv[1:2] == ["--email-cascade"]:
         check_email_cascade_controls(read(Path(sys.argv[2])), sys.argv[3], sys.argv[4])

@@ -100,6 +100,32 @@ def validate_email_cascade(report, commit, verdicts, tier):
                 and 0 <= delta <= 0.05, "incomplete or failing email cascade")
 
 
+def validate_browser(report, params, commit):
+    require(set(report) == {"generator", "revision", "seed", "rows", "boundary", "schedules"}
+            and set(params) == {"generator", "revision", "seed", "rows", "topology"}
+            and params["topology"] == "immediate-and-delayed-browser-echo"
+            and report["boundary"] == "Chromium DOM, judge requests, field writes",
+            "unexpected browser evidence")
+    for item in (report, params):
+        require(type(item["generator"]) is int and item["generator"] == 2
+                and type(item["rows"]) is int and item["rows"] == 96 and item["revision"] == commit
+                and isinstance(item["seed"], str) and re.fullmatch("[a-fA-F0-9]{64}", item["seed"]),
+                "invalid browser replay identity")
+    require(report["seed"] == params["seed"], "browser seed differs")
+    rows = report["schedules"]
+    require(isinstance(rows, list) and len(rows) == 4, "expected four browser schedules")
+    for row, field_type in zip(rows, ("password", "text", "password", "text")):
+        counts = {"row", "delay", "field_receipts_per_run", "requests_per_run", "processes_per_pair"}
+        require(set(row) == counts | {"field_type", "paired_transcripts_equal"}
+                and all(type(row[k]) is int for k in counts)
+                and row["field_type"] == field_type and row["paired_transcripts_equal"] is True
+                and 0 <= row["row"] < 96 and 2 <= row["delay"] <= 12
+                and row["field_receipts_per_run"] == 1 and row["processes_per_pair"] == 2
+                and row["requests_per_run"] == row["delay"] + 5, "incomplete browser schedule")
+    require([(r["row"], r["delay"]) for r in rows[:3]] == [(0, 2), (48, 4), (95, 3)],
+            "fixed browser schedules differ")
+
+
 def validate(data, commit, cat):
     require(set(data) == set(INPUTS) | {"mutation-" + k for k in cat["mutations"]}, "suite inventory differs")
     summary = {}
@@ -149,13 +175,8 @@ def validate(data, commit, cat):
     record("email-cascade", [row["case"] for row in data["email-cascade"]["cases"]])
     browser = data["cascade-browser"]
     params = data["cascade-parameters"]
-    require(browser["generator"] == params["generator"] == 1 and browser["rows"] == params["rows"] == 96
-            and browser["seed"] == params["seed"] and re.fullmatch("[a-fA-F0-9]{64}", browser["seed"]), "browser seed differs")
-    rows = browser["schedules"]
-    require(len(rows) == 4 and [(r["row"],r["delay"]) for r in rows[:3]] == [(0,2),(48,4),(95,3)]
-            and all(r["field_receipts_per_run"] == 1 and r["processes_per_pair"] == 2
-                    and r["requests_per_run"] == r["delay"] + 5 for r in rows), "browser schedules differ")
-    record("cascade-browser", [f"{i}/{r['row']}/{r['delay']}" for i,r in enumerate(rows)])
+    validate_browser(browser, params, commit)
+    record("cascade-browser", [f"{i}/{r['row']}/{r['delay']}" for i,r in enumerate(browser["schedules"])])
     graph = data["cascade-projection"]
     require(graph["generator"] == 1 and graph["controls"] == ["private-echo","public-utility"] and "failure" not in graph,
             "projection oracle failed")
