@@ -48,6 +48,8 @@ The authentication chaos gym exercises browser sign-in, SSO, virtual passkeys, a
 
 A protected fill has two observable outcomes. The model can choose the field without seeing the secret, and the approved field receives the exact value. The browser gym checks both, then has the page copy the filled value into a visible row and a preview field. It records the next model request and repeats the walk with a different secret. Both runs must produce the same model requests and preserve the public rows. [Reproduce the post-fill test](sdk/docs/testing-philosophy.md#delayed-browser-echoes)
 
+A separate trial checks the next model turn after a server rejects a login and echoes the submitted password in an error banner. The judge must still see the error and the Retry control. [Reproduce the validation error](sdk/docs/testing-philosophy.md#a-validation-error-after-submission)
+
 The gym also replaces fields during a provider read and drops browser acknowledgments to test when a single-use grant can be retried.
 
 The scripted Tower repeats 21 scenarios across 200 seeds and records known limits separately from regressions. From `sdk/`, run `cargo test --locked -p veil-gym --test climb` to reproduce the sweep. [Read the testing philosophy](https://copyleftdev.github.io/veil-sdk/testing-philosophy/) · [Inspect the harness](sdk/crates/veil-gym/tests/climb.rs)

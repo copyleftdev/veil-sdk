@@ -31,6 +31,8 @@ An optional dynamic measurement can supply additional evidence when the static m
 
 An input handler can copy a password into a visible row or another field before the worker’s next turn. The adapter masks the password input itself, but the copied text can still reach the worker in the raw observation. On each turn the worker applies the configured projection before calling the judge. In the gym’s fixture, the projection withholds the unfamiliar row text and reports only the presence of the preview value. The judge can still read the public rows and choose the next control. [Projection rules](projection.md) · [Chromium test and replay instructions](../testing-philosophy.md#delayed-browser-echoes)
 
+A native form submission can replace the document entirely. Once the response renders, the next observation reads the new page, including any error banner. The post-submit gym compares the server’s receipt and the browser’s raw alert with the projected request for that new document. [Follow a validation error through the worker](../testing-philosophy.md#a-validation-error-after-submission)
+
 ## Check the implementation
 
 From `sdk/`, run `cargo test --locked -p veil-adapter-cdp --test adapter`. The mock transport covers missing fields, malformed or refused actions, and static and dynamic measurements. The [provider gym](../run-the-provider-gym.md) checks the resulting field through a second connection to Chrome.

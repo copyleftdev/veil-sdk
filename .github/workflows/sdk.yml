@@ -100,10 +100,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/cascades"
           VEIL_CASCADE_SEED="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
           export VEIL_CASCADE_SEED
+          export VEIL_POST_SUBMIT_REPORT="$RUNNER_TEMP/cascades/post-submit.json"
           export VEIL_CASCADE_BROWSER_REPORT="$RUNNER_TEMP/cascades/browser.json"
           printf '{"generator":2,"revision":"%s","seed":"%s","topology":"immediate-and-delayed-browser-echo","rows":96}\n' "$GITHUB_SHA" "$VEIL_CASCADE_SEED" > "$RUNNER_TEMP/cascades/browser-parameters.json"
           cargo test --locked --manifest-path sdk/Cargo.toml -p veil-gym --features browser --test browser
-          python3 sdk/scripts/test_assurance_manifest.py --browser "$VEIL_CASCADE_BROWSER_REPORT" "$RUNNER_TEMP/cascades/browser-parameters.json" "$GITHUB_SHA"
+          python3 sdk/scripts/test_assurance_manifest.py --browser "$VEIL_CASCADE_BROWSER_REPORT" "$RUNNER_TEMP/cascades/browser-parameters.json" "$GITHUB_SHA" "$VEIL_POST_SUBMIT_REPORT"
           cargo build --locked --release --manifest-path sdk/Cargo.toml -p veil-ffi
           args=()
           if [[ "$TIER" == schedule || "$TIER" == workflow_dispatch ]]; then args+=(--deep); fi
