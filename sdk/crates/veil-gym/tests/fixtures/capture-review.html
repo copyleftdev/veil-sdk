@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<div role="alert"><div>Validation failed</div><div id="echo">{{ECHO}}</div></div>
+<button>Retry</button>
+<canvas aria-hidden="true" width="480" height="28" hidden style="position:absolute;left:16px;top:80px"></canvas>
+<script>
+  const marker = document.querySelector("#echo").textContent;
+  const alertBox = document.querySelector("[role=alert]");
+  const button = document.querySelector("button");
+  const canvas = document.querySelector("canvas");
+  const context = canvas.getContext("2d", {alpha: false});
+  const phases = ["clear", "description", "pixels", "both", "clear", "both"];
+  let index = 0;
+  button.onclick = () => {
+    const phase = phases[index++];
+    alertBox.textContent = "Review details";
+    button.textContent = "Next";
+    if (phase === "description" || phase === "both") {
+      button.setAttribute("aria-description", marker);
+    } else {
+      button.removeAttribute("aria-description");
+    }
+    canvas.hidden = false;
+    context.fillStyle = "white";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    if (phase === "pixels" || phase === "both") {
+      context.fillStyle = "black";
+      context.font = "14px monospace";
+      context.fillText(marker, 2, 19);
+    }
+  };
+</script>

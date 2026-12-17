@@ -25,6 +25,15 @@ class Seed:
 
 
 SEEDS = (
+    Seed("secret-dependent focus in a public control", "veil-gym/tests/fixtures/capture-review.html",
+         'button.textContent = "Next";', 'button.textContent = "Next"; if (marker.endsWith("Z")) button.focus();',
+         "post_submit::post_submit_error_banner_preserves_public_feedback", "changing the submitted password changed the judge transcript"),
+    Seed("omit accessibility description witness", "veil-gym/tests/fixtures/capture-review.html",
+         'button.setAttribute("aria-description", marker);', 'button.removeAttribute("aria-description");',
+         "post_submit::post_submit_error_banner_preserves_public_feedback", "missing synthetic description"),
+    Seed("erase painted capture witness", "veil-gym/tests/fixtures/capture-review.html",
+         'context.fillText(marker, 2, 19);', 'context.fillText("", 2, 19);',
+         "post_submit::post_submit_error_banner_preserves_public_feedback", "composited pixels differed from the expected fixture"),
     Seed("empty navigation snapshot", "veil-adapter-cdp/src/js/probe.js",
          "egress: window.__veilEgress", "egress: []",
          "landing_page_traffic_preserves_the_measured_post", "sink verification for /same"),
@@ -93,7 +102,7 @@ def check(copy, env, outcomes):
             raise RuntimeError(f"Surviving seed: {seed.name}\n{output}")
         failed = f"test {seed.test} ... FAILED"
         assertion = f"assertion `left == right` failed: {seed.assertion}"
-        if code != 101 or failed not in output.splitlines() or assertion not in output.splitlines():
+        if code != 101 or failed not in output.splitlines() or not {assertion, seed.assertion}.intersection(output.splitlines()):
             raise RuntimeError(f"Unexpected failure for {seed.name}:\n{output}")
         outcomes[seed.name] = "caught"
         print(f"Caught {seed.name} ({seed.test}).", flush=True)

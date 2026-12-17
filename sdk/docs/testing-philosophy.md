@@ -191,7 +191,17 @@ A login page can echo a password after the original form is gone. In this Chromi
 | Browser witness | The alert displays `Validation failed` followed by that same password. |
 | Scripted judge | The next request shows `Validation failed`, `[withheld]`, and a visible `Retry` control. No request contains the canary. |
 
-The gym repeats the login in a fresh Chromium process with a different password. All three judge requests must match across the two runs. This tests a server-rendered error page passed through the worker’s projection. A host that sends screenshots or raw accessibility trees to its model needs to verify those inputs separately.
+After the judge clicks Retry, a review screen shows the same public instructions and Next button for six turns. The page first clears the echo, then writes it only to the button’s accessibility description, only to canvas pixels, and then to both. It clears both again and restores them from the original receipt.
+
+| Channel | What the gym checks |
+| --- | --- |
+| Chromium accessibility tree | A separate DevTools connection reads the Next button’s computed description. The exact canary must appear on the designated turns and be absent from the entire tree on the others. |
+| Screenshot | Chromium captures the canvas region. The gym decodes the PNG and compares every pixel with a separately drawn reference for the expected password or blank region. |
+| Worker and diagnostics | Every judge request still exposes the public instructions and control for its turn. Changing the password must leave all nine serialized requests, the acknowledgment log, and its PNG and SVG status images identical. |
+
+Three fresh browser sessions use the original synthetic password, a same-length variant with one changed glyph, and a different-length password. The painted pixels must change for each variant. Two planted fixture faults separately suppress the accessibility description and the drawn text. Each must fail its own witness assertion, even though the judge transcript stays clean. A third fault changes only the Next button’s focus for the one-glyph variant. The full request comparison must catch that difference even though no password appears in the request.
+
+The raw tree and screenshot serve as local witnesses. CI publishes the seed, revision, phases, counts and transcript verdict. A host that attaches its own full-page pixels or accessibility tree to a model request has an additional output path to test.
 
 From `sdk/`, run the following command. To reproduce a CI run, check out its revision and use the `seed` from `cascade-histories/post-submit.json` as `VEIL_CASCADE_SEED`.
 

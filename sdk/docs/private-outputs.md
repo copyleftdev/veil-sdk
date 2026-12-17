@@ -20,7 +20,7 @@ let outcome = worker.run_with_diagnostics(8, |event| {
 }).await;
 ```
 
-The log record contains the schema version and either `fill_acknowledged` or `fill_refused`. Each outcome has a fixed PNG and SVG (`snapshot_svg()`). The images depict the event. Their creation requires no access to a browser frame buffer. An adapter failure after a write can leave delivery uncertain and emits no acknowledgment. Handle the returned worker result separately. Application console streams, raw screenshots, and arbitrary exception text still need controls in the host.
+The log record contains the schema version and either `fill_acknowledged` or `fill_refused`. Each outcome has a fixed PNG and SVG (`snapshot_svg()`). The images depict the event. Their creation requires no access to a browser frame buffer. An adapter failure after a write can leave delivery uncertain and emits no acknowledgment. Handle the returned worker result separately. The Chromium gym changes one password glyph, verifies that a captured region of the page changes, and compares the acknowledgment log and both status images across runs. Application console streams, raw screenshots, and arbitrary exception text still need controls in the host. [Inspect the capture trial](testing-philosophy.md#a-validation-error-after-submission)
 
 The [paired Chromium trial](boundary-review.md#what-changes-when-the-secret-changes) changes the synthetic secret and compares the complete model requests, callback events, and output bytes.
 
