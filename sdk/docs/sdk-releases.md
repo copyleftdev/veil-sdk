@@ -123,6 +123,28 @@ done
 
 Both verifications must succeed. The replay report describes the local environments and assertions exercised in the run. [GitHub artifact attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations)
 
+## Package a published SDK for container builds
+
+The GHCR workflow packages an already-published, stable x86-64 GNU/Linux release. It verifies the archive against the SDK signer, tag and source commit, then copies the C header, shared library, Python wrapper, examples and license texts into `/opt/veil`. It builds and runs the C example and loads the native ABI from Python before giving the publishing job the tested image.
+
+A maintainer can dispatch the workflow on `main` with the desired release tag.
+
+```sh
+gh workflow run publish-sdk-package.yml --repo copyleftdev/veil-sdk --ref main -f release_tag=v0.1.3
+```
+
+After the first publication, set the package visibility to public in GitHub Packages and confirm an anonymous pull. The workflow summary records the published digest. For deployment, pin the package by that digest. The SDK image is a build stage for a glibc-based application image. After publishing version 0.1.3, a Python application can load the binding during its own image build.
+
+```dockerfile
+FROM ghcr.io/copyleftdev/veil-sdk:0.1.3 AS veil
+FROM python:3.13-slim-trixie
+COPY --from=veil /opt/veil/ /opt/veil/
+ENV PYTHONPATH=/opt/veil
+RUN python -c "import veil; assert veil.abi_version() == 1"
+```
+
+Use a final image with Python installed for the Python wrapper, or compile a C consumer against `/opt/veil/include` and load `/opt/veil/veil/libveil_ffi.so`. To rehearse locally on x86-64 GNU/Linux, run `sdk/deployment/oci/build.sh v0.1.3 /tmp/veil-package` with Docker Buildx, an authenticated GitHub CLI, jq, Python 3 and a C compiler. The same command runs in read-only PR checks.
+
 ## Use the published files
 
 A Rust application can depend on a published tag in its own `Cargo.toml`. For version 0.1.3, use the following dependency entry.
