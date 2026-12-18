@@ -40,6 +40,10 @@ For MCP clients, the [Vault-backed gateway](sdk/docs/mcp-gateway.md) exposes a c
 
 GitHub Actions reports the results of VEIL’s workflows in the badges above. For security audits, we run GitHub’s CodeQL action, Google’s OSV-Scanner workflow, and the zizmor project’s action. For provider tests, our gym runs the Cloudflare adapter locally with Cloudflare’s Miniflare and checks that the adapter reads the new value after a secret rotates. Select a badge to inspect the runs and logs.
 
+[![OpenSSF Scorecard for VEIL SDK](https://api.scorecard.dev/projects/github.com/copyleftdev/veil-sdk/badge)](https://scorecard.dev/viewer/?uri=github.com/copyleftdev/veil-sdk)
+
+OpenSSF Scorecard rates the repository’s supply-chain practices. Select the score to see the assessed commit and individual findings.
+
 ProVerif checks whether the modeled gateway can dispatch twice on one grant or reveal a private account or bearer to its caller. The protocol gym tests the corresponding implementation. [Model assumptions, verdicts, and local command](https://copyleftdev.github.io/veil-sdk/testing-philosophy/#verify-the-gateway-grant-model)
 
 Releases starting with v0.1.3 include attestations for the Linux archive and provider replay report. [Security checks and verification](https://copyleftdev.github.io/veil-sdk/testing-philosophy/#security-checks)
