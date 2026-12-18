@@ -31,7 +31,7 @@ def check_browser_controls(report, params, revision, post_submit):
         refuses(lambda: validate_browser(damaged, params, revision))
     refuses(lambda: validate_browser(report, dict(params, topology="delayed-browser-echo"), revision))
     validate_post_submit(post_submit, params["seed"], revision)
-    for edit in ({"requests_per_run": 2}, {"paired_transcripts_equal": False}, {"seed": ""},
+    for edit in ({"projected_capture_turns": 0}, {"capture_phases": []}, {"runs": 2}, {"requests_per_run": 3}, {"paired_transcripts_equal": False}, {"seed": ""},
                  {"revision": ""}, {"raw_banner": "unexpected capture"}):
         refuses(lambda: validate_post_submit(dict(post_submit, **edit), params["seed"], revision))
 
