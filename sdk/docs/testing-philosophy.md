@@ -98,7 +98,7 @@ VEIL runs the following checks in its own GitHub Actions workflows. The tool ico
   Google’s reusable workflow checks locked dependencies against published advisories on pull requests, on `main`, and weekly.
 - [![zizmor](assets/security/zizmor.svg)](https://github.com/zizmorcore/zizmor-action)<br>
   The zizmor project’s action audits workflow permissions, action references, and the handling of untrusted inputs.
-- [![OpenSSF Scorecard for VEIL SDK](https://api.scorecard.dev/projects/github.com/copyleftdev/veil-sdk/badge)](https://scorecard.dev/viewer/?uri=github.com/copyleftdev/veil-sdk)<br>
+- [![OpenSSF Scorecard for VEIL SDK](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.scorecard.dev%2Fprojects%2Fgithub.com%2Fcopyleftdev%2Fveil-sdk%3Fformat%3Djson&query=%24.score&label=OpenSSF+Scorecard&color=blue)](https://scorecard.dev/viewer/?uri=github.com/copyleftdev/veil-sdk)<br>
   On pushes to `main` and weekly, Scorecard assesses repository practices such as dependency pinning and code review. Maintainers can review individual findings in GitHub code scanning. The aggregate score is advisory. [Inspect the workflow runs](https://github.com/copyleftdev/veil-sdk/actions/workflows/scorecard.yml)
 - [ProVerif](#verify-the-gateway-grant-model)<br>
   VEIL runs a symbolic model of the MCP gateway to check credential secrecy and single-use grant dispatch.
