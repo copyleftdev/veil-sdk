@@ -31,6 +31,8 @@ Trace a model decision and the separate path of a case reference in the [archite
 
 For MCP clients, the [Vault-backed gateway](sdk/docs/mcp-gateway.md) exposes a contract-defined lookup over stdio. The client receives an approved status while Vault supplies the private request fields.
 
+For suspected vulnerabilities, follow the [private reporting policy](SECURITY.md).
+
 ## Testing philosophy
 
 [![Security audits on main](https://github.com/copyleftdev/veil-sdk/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/copyleftdev/veil-sdk/actions/workflows/security.yml?query=branch%3Amain)
