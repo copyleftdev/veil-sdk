@@ -56,11 +56,15 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
       - run: cargo build --locked --release --manifest-path sdk/Cargo.toml -p veil-ffi
-      - name: Check each interpreter against the same ABI
+      - name: Build and load the wheel on each supported interpreter
         run: |
-          export PYTHONPATH="$PWD/sdk/bindings/python" VEIL_FFI_LIB="$PWD/sdk/target/release/libveil_ffi.so"
+          export VEIL_FFI_LIB="$PWD/sdk/target/release/libveil_ffi.so"
           for version in 3.9 3.10 3.11 3.12 3.13 3.14; do
-            uv run --isolated --python "$version" --with pytest==8.4.2 --with defusedxml==0.7.1 \
+            wheels="$RUNNER_TEMP/wheels/$version"
+            uv build --wheel --python "$version" --out-dir "$wheels" sdk/bindings/python
+            uv run --isolated --no-project --python "$version" --with "$wheels"/*.whl \
+              python -I -c 'import veil; assert veil.abi_version() == veil.ABI_VERSION'
+            PYTHONPATH="$PWD/sdk/bindings/python" uv run --isolated --python "$version" --with pytest==8.4.2 --with defusedxml==0.7.1 \
               python -m pytest -q sdk/bindings/python/tests
           done
 
