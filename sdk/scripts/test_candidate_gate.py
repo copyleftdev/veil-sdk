@@ -123,9 +123,9 @@ class CandidateChecks(unittest.TestCase):
         with self.assertRaises(ValueError):
             publish.verify_attestation(proof, 12)
         entries = [{"name": n, "digest": "digest", "id": i} for i,n in enumerate([
-            "assurance-manifest.json", "assurance-evidence.json", "assurance-summary.md", "SHA256SUMS", "provider-replay.md", "provider-replay.json", "veil-ffi-1.2.3-x86_64-unknown-linux-gnu.tar.gz"])]
+            "assurance-manifest.json", "assurance-evidence.json", "assurance-summary.md", "SHA256SUMS", "provider-replay.md", "provider-replay.json", "veil-ffi-1.2.3-x86_64-unknown-linux-gnu.tar.gz", "provenance.sigstore.json"])]
         draft = {"draft": True, "tag_name": tag, "assets": entries}
-        self.assertEqual(len(publish.assets(draft, tag)), 7)
+        self.assertEqual(len(publish.assets(draft, tag)), 8)
         with self.assertRaises(ValueError):
             publish.assets({**draft, "assets": entries[:-1]}, tag)
 

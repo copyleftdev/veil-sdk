@@ -11,6 +11,7 @@ import sys
 
 REPO = "copyleftdev/veil-sdk"
 WORKFLOW = ".github/workflows/sdk.yml"
+PROVENANCE = "provenance.sigstore.json"
 MAX_AGE = dt.timedelta(days=7)
 
 
@@ -32,7 +33,7 @@ def require_run(run, commit, tag, now):
 
 
 def assets(release, tag):
-    names = {f"veil-ffi-{tag[1:]}-x86_64-unknown-linux-gnu.tar.gz", "SHA256SUMS",
+    names = {PROVENANCE, f"veil-ffi-{tag[1:]}-x86_64-unknown-linux-gnu.tar.gz", "SHA256SUMS",
              "provider-replay.json", "provider-replay.md", "assurance-manifest.json", "assurance-evidence.json", "assurance-summary.md"}
     entries = release["assets"]
     if (release["tag_name"] != tag or release["draft"] is not True or
@@ -69,7 +70,9 @@ def main():
             path = Path(temp) / name
             if "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest() != digest:
                 raise ValueError("download differs from draft asset digest")
-            attestations = gh("attestation", "verify", str(path), "--repo", REPO,
+            if name == PROVENANCE:
+                continue  # The bundle signs the seven subjects. Its bytes are pinned by the draft inventory.
+            attestations = gh("attestation", "verify", str(path), "--bundle", str(Path(temp) / PROVENANCE), "--repo", REPO,
                               "--signer-workflow", f"{REPO}/{WORKFLOW}", "--source-ref", f"refs/tags/{tag}",
                               "--source-digest", commit, "--deny-self-hosted-runners", "--format", "json")
             verify_attestation(json.loads(attestations), args.run_id)

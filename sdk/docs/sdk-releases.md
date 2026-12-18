@@ -91,7 +91,7 @@ git push origin refs/tags/v0.1.3
 
 GitHub reruns the SDK, browser/provider, protocol, authentication, boundary review, documentation, and ProVerif jobs at the tag. The **Release candidate eligibility** check collects their results and requires every job to succeed before signing. A version mismatch or a failing check blocks the draft. After they pass, the draft job downloads the tested archive, verifies its SHA-256 checksum, confirms the tag still points to the tested commit, checks that the provider replay report passed against the same clean commit, and attaches the archive, checksum, provider replay reports, and three assurance files using its repository-scoped `contents: write` permission. The draft job runs without checking out or executing project code. [GitHub CLI release creation](https://cli.github.com/manual/gh_release_create)
 
-Review the draft notes and the candidate’s workflow results. From the reviewed checkout, verify the seven draft assets using the full approved commit SHA and the numeric ID of the successful tag workflow run. The release maintainer needs draft access and read access to the repository’s immutable-release setting.
+Review the draft notes and the candidate’s workflow results. From the reviewed checkout, verify the seven signed assets and their downloadable Sigstore bundle using the full approved commit SHA and the numeric ID of the successful tag workflow run. The release maintainer needs draft access and read access to the repository’s immutable-release setting.
 
 ```sh
 python3 sdk/scripts/publish_candidate.py "$tag" "$approved_commit" "$run_id"
@@ -103,7 +103,7 @@ If independent verification of a published release fails, suspend distribution, 
 
 ## Verify release provenance
 
-Starting with v0.1.3, the tagged SDK workflow attests the Linux archive and the machine-readable provider replay report after the required workflow jobs pass. The signing job requires a protected tag and runs on GitHub-hosted infrastructure. The current workflow also attests the checksum, Markdown replay report and three assurance files. Each subject is verified against the tested commit before the draft is created. Older tags retain their original signed assets.
+Starting with v0.1.3, the tagged SDK workflow attests the Linux archive and the machine-readable provider replay report after the required workflow jobs pass. The signing job requires a protected tag and runs on GitHub-hosted infrastructure. The current workflow also attests the checksum, Markdown replay report and three assurance files. New drafts attach the signing output as `provenance.sigstore.json`. The approval command checks that bundle against each of its seven subjects and the approved workflow run. Each subject is verified against the tested commit before the draft is created. Older tags retain their original signed assets.
 
 After a signed release is published, use an authenticated GitHub CLI in an empty directory. Set the tag to that release. Maintainers with draft access can run the same checks before publication.
 
