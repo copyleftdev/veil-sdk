@@ -40,7 +40,7 @@ For MCP clients, the [Vault-backed gateway](sdk/docs/mcp-gateway.md) exposes a c
 
 GitHub Actions reports the results of VEIL’s workflows in the badges above. For security audits, we run GitHub’s CodeQL action, Google’s OSV-Scanner workflow, and the zizmor project’s action. For provider tests, our gym runs the Cloudflare adapter locally with Cloudflare’s Miniflare and checks that the adapter reads the new value after a secret rotates. Select a badge to inspect the runs and logs.
 
-[![OpenSSF Scorecard for VEIL SDK](https://api.scorecard.dev/projects/github.com/copyleftdev/veil-sdk/badge)](https://scorecard.dev/viewer/?uri=github.com/copyleftdev/veil-sdk)
+[![OpenSSF Scorecard for VEIL SDK](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.scorecard.dev%2Fprojects%2Fgithub.com%2Fcopyleftdev%2Fveil-sdk%3Fformat%3Djson&query=%24.score&label=OpenSSF+Scorecard&color=blue)](https://scorecard.dev/viewer/?uri=github.com/copyleftdev/veil-sdk)
 
 OpenSSF Scorecard rates the repository’s supply-chain practices. Select the score to see the assessed commit and individual findings.
 
