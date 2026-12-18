@@ -135,6 +135,10 @@ A passing badge means the corresponding VEIL workflow completed successfully. **
 
 The SDK workflow includes the Cloudflare adapter test. Cloudflare publishes Miniflare, which runs Workers locally. VEIL’s provider gym uses it to check a deployment binding, rotate a synthetic Secrets Store value, and verify that deleting it makes the value unavailable. [Cloudflare’s Miniflare documentation](https://developers.cloudflare.com/workers/testing/miniflare/) · [VEIL’s Cloudflare test](https://github.com/copyleftdev/veil-sdk/blob/main/sdk/scripts/fixtures/cloudflare/contract.mjs)
 
+### Fuzzing the sensitivity policy
+
+ClusterFuzzLite exercises the Rust policy parser and classifier with synthetic field names and rules. For each valid policy, a sensitive match must withhold the value. Changing the fallback to `default withhold` must preserve matched decisions and withhold unmatched fields. The corpus includes an exact sensitive field, an unmatched field and a field covered by both an exact rule and a glob. CI runs a one-minute fuzzing campaign on changes to the target and weekly on the default branch. [Policy fuzz target](https://github.com/copyleftdev/veil-sdk/blob/main/fuzz/fuzz_targets/policy.rs) · [Fuzzing runs](https://github.com/copyleftdev/veil-sdk/actions/workflows/policy-fuzzing.yml)
+
 ## Observe both sides of a handoff
 
 Start with a working case. Give the worker a synthetic secret, authorize one field, and let the judge choose it from a filtered page. Check that the model’s requests omit the secret **and** that the approved field receives the exact value. A worker that refuses every fill would satisfy the first assertion alone. For projection, we also include ordinary instructions or a public reference that the judge needs to complete its task. [Run a protected fill](quickstart.md#try-one-fill-locally)

@@ -12,6 +12,7 @@ updates:
     directories:
       - /sdk
       - /sdk/scripts/fixtures/cloudflare
+      - /fuzz
       - /crates/veil-grant
       - /crates/veil-policy
     schedule:
@@ -42,6 +43,7 @@ updates:
   - package-ecosystem: docker
     directories:
       - /sdk/scripts/fixtures/cloudflare
+      - /.clusterfuzzlite
       - /sdk/scripts/protocol_gym
     schedule:
       interval: weekly
