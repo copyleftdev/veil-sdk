@@ -143,7 +143,7 @@ ENV PYTHONPATH=/opt/veil
 RUN python -c "import veil; assert veil.abi_version() == 1"
 ```
 
-Use a final image with Python installed for the Python wrapper, or compile a C consumer against `/opt/veil/include` and load `/opt/veil/veil/libveil_ffi.so`. To rehearse locally on x86-64 GNU/Linux, run `sdk/deployment/oci/build.sh v0.1.3 /tmp/veil-package` with Docker Buildx, an authenticated GitHub CLI, jq, Python 3 and a C compiler. The same command runs in read-only PR checks.
+Use a final image with Python installed for the Python wrapper, or compile a C consumer against `/opt/veil/include` and load `/opt/veil/veil/libveil_ffi.so`. To rehearse locally on x86-64 GNU/Linux, run `sdk/deployment/oci/build.sh v0.1.3 /tmp/veil-package` with a Docker Buildx builder that supports Docker archive export (CI uses the `docker-container` driver), an authenticated GitHub CLI, jq, Python 3 and a C compiler. The same command runs in read-only PR checks.
 
 ## Use the published files
 
