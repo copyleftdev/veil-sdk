@@ -32,6 +32,8 @@ sha256sum --check SHA256SUMS
 
 To check the Rust consumer locally, run `RUSTUP_TOOLCHAIN=1.90.0 ./sdk/scripts/test-git-consumer.sh` from the repository root. Cargo resolves the current **commit**, so run this check after committing candidate changes in your rehearsal checkout.
 
+The SDK job builds the Linux archive twice from the same commit on one runner. The second build uses a fresh checkout, Cargo home and target directory. Both copies pass the C and Python consumer tests, then CI compares the compressed archives byte for byte. The archive uses numeric owner and group zero, sorted entries and an epoch timestamp. Set `SOURCE_DATE_EPOCH` to the same Unix timestamp for both builds if overriding the default of zero. The compiler maps checkout and dependency paths to fixed prefixes. For a local comparison, use the same Rust toolchain, target, system linker, GNU tar and gzip versions.
+
 The tag argument checks the intended version. Omit it to package the version declared by the workspace. Run the [provider gym](run-the-provider-gym.md) to exercise the live contracts locally. Maintainers can also run `sdk/scripts/gate.sh` with the local bounded mutation tooling for the longer mutation sweep.
 
 ## Mutation and candidate evidence
@@ -192,7 +194,7 @@ A full tagless rehearsal exercises assembly, reconstruction and rejection of dam
 
 ## Repository enforcement and recovery
 
-The main ruleset requires a pull request, successful checks from GitHub Actions on the up-to-date integration, and clean results under the configured CodeQL, zizmor and OSV alert thresholds. The required check names and GitHub App IDs are recorded in `.github/policy/main.json`. The SDK aggregate runs even after an upstream failure and verifies its named prerequisites. The full tag gate uses a separate status name. CODEOWNERS routes changes to workflows, model files, verification scripts, runtime code and bindings to the project owner. The repository has a single maintainer. PR review is visible, with zero independent approvals required. Main has no bypass actors.
+The main ruleset requires a pull request, successful checks from GitHub Actions on the up-to-date integration, and clean results under the configured CodeQL, zizmor and OSV alert thresholds. The required check names and GitHub App IDs are recorded in `.github/policy/main.json`. The SDK aggregate runs even after an upstream failure and verifies its named prerequisites. The full tag gate uses a separate status name. CODEOWNERS routes changes to workflows, model files, verification scripts, runtime code and bindings to the project owner. The repository has a single maintainer. PR review is visible, with zero independent approvals required. A second ruleset blocks deletion and force pushes to main. Both main rulesets have empty bypass lists.
 
 For changes to grants, vault reads, projection, workflows, or release signing, an independent reviewer should trace the affected boundary before approving. For a secret-handling change, check what the destination received and what reached the model on the next turn. For a workflow or release change, check who can trigger it, which token permissions it receives, and which commit produced the published artifact. Record the review on the pull request so readers can distinguish human approval from passing CI.
 
