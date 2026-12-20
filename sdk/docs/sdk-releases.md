@@ -32,6 +32,8 @@ sha256sum --check SHA256SUMS
 
 To check the Rust consumer locally, run `RUSTUP_TOOLCHAIN=1.90.0 ./sdk/scripts/test-git-consumer.sh` from the repository root. Cargo resolves the current **commit**, so run this check after committing candidate changes in your rehearsal checkout.
 
+The SDK job builds the Linux archive twice from the same commit on one runner. The second build uses a fresh checkout, Cargo home and target directory. Both copies pass the C and Python consumer tests, then CI compares the compressed archives byte for byte. The archive uses numeric owner and group zero, sorted entries and an epoch timestamp. Set `SOURCE_DATE_EPOCH` to the same Unix timestamp for both builds if overriding the default of zero. The compiler maps checkout and dependency paths to fixed prefixes. For a local comparison, use the same Rust toolchain, target, system linker, GNU tar and gzip versions.
+
 The tag argument checks the intended version. Omit it to package the version declared by the workspace. Run the [provider gym](run-the-provider-gym.md) to exercise the live contracts locally. Maintainers can also run `sdk/scripts/gate.sh` with the local bounded mutation tooling for the longer mutation sweep.
 
 ## Mutation and candidate evidence
