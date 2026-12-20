@@ -82,7 +82,7 @@ def main():
     mode.add_argument("--actions-read-only", action="store_true", help="use the contents-read workflow token")
     mode.add_argument("--record", action="store_true", help="record a privileged inspection after review")
     args = parser.parse_args()
-    expected = [json.loads((BASE / f"{key}.json").read_text()) for key in ("main", "tags")]
+    expected = [json.loads((BASE / f"{key}.json").read_text()) for key in ("main", "main-history", "tags")]
     path = BASE / "inspection.json"
     saved = json.loads(path.read_text()) if path.exists() else {}
     # A short page terminates pagination. Include rules inherited from the owner.
