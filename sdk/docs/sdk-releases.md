@@ -169,17 +169,23 @@ The example prints `1` for ABI version 1. Open the bundled `README.md` to run a 
 
 Download all assets for the version. The versioned `assurance-manifest.json` records the tested commit, workflow run and attempt, source ref, checkout state, runtime versions, case inventories and SHA-256 digests. The signed evidence file holds the individual case outcomes, mutation identities, formal verdicts, projection seeds and bounded browser and MCP receipts. The accompanying Markdown summary names the scope and remaining deployment assumptions. Hosted credentials are outside the local provider campaign.
 
-Start from a tag and commit you trust. From a checkout of that revision, verify every asset's GitHub attestation against the protected tag and SDK workflow, then reconstruct the manifest from the downloaded bytes. Set `tag`, `commit`, and `run` to the expected release values. The verifier and its inventory use only Python 3.11 or newer.
+Start from a tag and commit you trust. For a release that includes `provenance.sigstore.json`, start from a checkout of that revision. Use the downloaded bundle to verify the archive and six evidence files against the protected tag and SDK workflow, then reconstruct the manifest from the downloaded bytes. Set `tag`, `commit`, and `run` to the expected release values. The verifier and its inventory use only Python 3.11 or newer.
 
 ```sh
+(
+set -e
 repo=copyleftdev/veil-sdk
+gh release verify "$tag" --repo "$repo"
 mkdir downloads
 gh release download "$tag" --repo "$repo" --dir downloads
-for asset in downloads/*; do
-  gh attestation verify "$asset" --repo "$repo" --signer-workflow "$repo/.github/workflows/sdk.yml" \
-    --source-ref "refs/tags/$tag" --source-digest "$commit" --deny-self-hosted-runners || exit 1
+archive="veil-ffi-${tag#v}-x86_64-unknown-linux-gnu.tar.gz"
+for asset in "$archive" SHA256SUMS provider-replay.json provider-replay.md assurance-manifest.json assurance-evidence.json assurance-summary.md; do
+  gh attestation verify "downloads/$asset" --bundle downloads/provenance.sigstore.json \
+    --repo "$repo" --signer-workflow "$repo/.github/workflows/sdk.yml" \
+    --source-ref "refs/tags/$tag" --source-digest "$commit" --deny-self-hosted-runners
 done
 python3 sdk/scripts/assurance_manifest.py verify downloads "$tag" "$commit" "$run"
+)
 ```
 
 A full tagless rehearsal exercises assembly, reconstruction and rejection of damaged evidence using the same suite inventories. The protected-tag path signs the assurance files along with the SDK bytes. Older releases retain the evidence originally attached to their tags.
