@@ -33,15 +33,31 @@ fi
 target=x86_64-unknown-linux-gnu
 name="veil-ffi-$version-$target"
 dist="$sdk/target/dist/v$version"
+umask 022
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-cargo build --locked -p veil-ffi --release --target "$target" --target-dir "$sdk/target"
+# Rust records dependency and workspace paths in panic locations in the shared library.
+rust_config=$(python3 - <<'PYFLAGS'
+import json
+import os
+from pathlib import Path
+
+sdk = Path.cwd()
+cargo = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")).absolute()
+flags = [f"--remap-path-prefix={sdk}=/veil/sdk", f"--remap-path-prefix={cargo}=/cargo"]
+print("build.rustflags=" + json.dumps(flags, ensure_ascii=False))
+PYFLAGS
+)
+cargo build --config "$rust_config" --locked -p veil-ffi --release --target "$target" --target-dir "$sdk/target"
 mkdir -p "$stage/$name/include" "$stage/$name/veil" "$stage/$name/examples" "$stage/check"
 cp bindings/README.md ../LICENSE-MIT ../LICENSE-APACHE "$stage/$name/"
 cp bindings/c/classify.c "$stage/$name/examples/"
 cp crates/veil-ffi/include/veil.h "$stage/$name/include/"
 cp bindings/python/veil/{__init__,documents}.py "target/$target/release/libveil_ffi.so" "$stage/$name/veil/"
-tar -C "$stage" -czf "$stage/$name.tar.gz" "$name"
+# Keep archive bytes independent of staging time, traversal order and builder identity.
+LC_ALL=C tar --sort=name --format=gnu --mtime="@${SOURCE_DATE_EPOCH:-0}" \
+  --owner=0 --group=0 --numeric-owner -C "$stage" -cf - "$name" \
+  | gzip -n > "$stage/$name.tar.gz"
 
 # Exercise the extracted header, shared library and wrapper in isolation.
 cd "$stage/check"

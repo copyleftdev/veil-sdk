@@ -32,6 +32,8 @@ sha256sum --check SHA256SUMS
 
 To check the Rust consumer locally, run `RUSTUP_TOOLCHAIN=1.90.0 ./sdk/scripts/test-git-consumer.sh` from the repository root. Cargo resolves the current **commit**, so run this check after committing candidate changes in your rehearsal checkout.
 
+The SDK job builds the Linux archive twice from the same commit on one runner. The second build uses a fresh checkout, Cargo home and target directory. Both copies pass the C and Python consumer tests, then CI compares the compressed archives byte for byte. The archive uses numeric owner and group zero, sorted entries and an epoch timestamp. Set `SOURCE_DATE_EPOCH` to the same Unix timestamp for both builds if overriding the default of zero. The compiler maps checkout and dependency paths to fixed prefixes. For a local comparison, use the same Rust toolchain, target, system linker, GNU tar and gzip versions.
+
 The tag argument checks the intended version. Omit it to package the version declared by the workspace. Run the [provider gym](run-the-provider-gym.md) to exercise the live contracts locally. Maintainers can also run `sdk/scripts/gate.sh` with the local bounded mutation tooling for the longer mutation sweep.
 
 ## Mutation and candidate evidence
@@ -123,6 +125,28 @@ done
 
 Both verifications must succeed. The replay report describes the local environments and assertions exercised in the run. [GitHub artifact attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations)
 
+## Package a published SDK for container builds
+
+The GHCR workflow packages an already-published, stable x86-64 GNU/Linux release. It verifies the archive against the SDK signer, tag and source commit, then copies the C header, shared library, Python wrapper, examples and license texts into `/opt/veil`. It builds and runs the C example and loads the native ABI from Python before giving the publishing job the tested image.
+
+A maintainer can dispatch the workflow on `main` with the desired release tag.
+
+```sh
+gh workflow run publish-sdk-package.yml --repo copyleftdev/veil-sdk --ref main -f release_tag=v0.1.3
+```
+
+After the first publication, set the package visibility to public in GitHub Packages and confirm an anonymous pull. The workflow summary records the published digest. For deployment, pin the package by that digest. The SDK image is a build stage for a glibc-based application image. After publishing version 0.1.3, a Python application can load the binding during its own image build.
+
+```dockerfile
+FROM ghcr.io/copyleftdev/veil-sdk:0.1.3 AS veil
+FROM python:3.13-slim-trixie
+COPY --from=veil /opt/veil/ /opt/veil/
+ENV PYTHONPATH=/opt/veil
+RUN python -c "import veil; assert veil.abi_version() == 1"
+```
+
+Use a final image with Python installed for the Python wrapper, or compile a C consumer against `/opt/veil/include` and load `/opt/veil/veil/libveil_ffi.so`. To rehearse locally on x86-64 GNU/Linux, run `sdk/deployment/oci/build.sh v0.1.3 /tmp/veil-package` with a Docker Buildx builder that supports Docker archive export (CI uses the `docker-container` driver), an authenticated GitHub CLI, jq, Python 3 and a C compiler. The same command runs in read-only PR checks.
+
 ## Use the published files
 
 A Rust application can depend on a published tag in its own `Cargo.toml`. For version 0.1.3, use the following dependency entry.
@@ -147,24 +171,30 @@ The example prints `1` for ABI version 1. Open the bundled `README.md` to run a 
 
 Download all assets for the version. The versioned `assurance-manifest.json` records the tested commit, workflow run and attempt, source ref, checkout state, runtime versions, case inventories and SHA-256 digests. The signed evidence file holds the individual case outcomes, mutation identities, formal verdicts, projection seeds and bounded browser and MCP receipts. The accompanying Markdown summary names the scope and remaining deployment assumptions. Hosted credentials are outside the local provider campaign.
 
-Start from a tag and commit you trust. From a checkout of that revision, verify every asset's GitHub attestation against the protected tag and SDK workflow, then reconstruct the manifest from the downloaded bytes. Set `tag`, `commit`, and `run` to the expected release values. The verifier and its inventory use only Python 3.11 or newer.
+Start from a tag and commit you trust. For a release that includes `provenance.sigstore.json`, start from a checkout of that revision. Use the downloaded bundle to verify the archive and six evidence files against the protected tag and SDK workflow, then reconstruct the manifest from the downloaded bytes. Set `tag`, `commit`, and `run` to the expected release values. The verifier and its inventory use only Python 3.11 or newer.
 
 ```sh
+(
+set -e
 repo=copyleftdev/veil-sdk
+gh release verify "$tag" --repo "$repo"
 mkdir downloads
 gh release download "$tag" --repo "$repo" --dir downloads
-for asset in downloads/*; do
-  gh attestation verify "$asset" --repo "$repo" --signer-workflow "$repo/.github/workflows/sdk.yml" \
-    --source-ref "refs/tags/$tag" --source-digest "$commit" --deny-self-hosted-runners || exit 1
+archive="veil-ffi-${tag#v}-x86_64-unknown-linux-gnu.tar.gz"
+for asset in "$archive" SHA256SUMS provider-replay.json provider-replay.md assurance-manifest.json assurance-evidence.json assurance-summary.md; do
+  gh attestation verify "downloads/$asset" --bundle downloads/provenance.sigstore.json \
+    --repo "$repo" --signer-workflow "$repo/.github/workflows/sdk.yml" \
+    --source-ref "refs/tags/$tag" --source-digest "$commit" --deny-self-hosted-runners
 done
 python3 sdk/scripts/assurance_manifest.py verify downloads "$tag" "$commit" "$run"
+)
 ```
 
 A full tagless rehearsal exercises assembly, reconstruction and rejection of damaged evidence using the same suite inventories. The protected-tag path signs the assurance files along with the SDK bytes. Older releases retain the evidence originally attached to their tags.
 
 ## Repository enforcement and recovery
 
-The main ruleset requires a pull request, successful checks from GitHub Actions on the up-to-date integration, and clean results under the configured CodeQL, zizmor and OSV alert thresholds. The required check names and GitHub App IDs are recorded in `.github/policy/main.json`. The SDK aggregate runs even after an upstream failure and verifies its named prerequisites. The full tag gate uses a separate status name. CODEOWNERS routes changes to workflows, model files, verification scripts, runtime code and bindings to the project owner. The repository has a single maintainer. PR review is visible, with zero independent approvals required. Main has no bypass actors.
+The main ruleset requires a pull request, successful checks from GitHub Actions on the up-to-date integration, and clean results under the configured CodeQL, zizmor and OSV alert thresholds. The required check names and GitHub App IDs are recorded in `.github/policy/main.json`. The SDK aggregate runs even after an upstream failure and verifies its named prerequisites. The full tag gate uses a separate status name. CODEOWNERS routes changes to workflows, model files, verification scripts, runtime code and bindings to the project owner. The repository has a single maintainer. PR review is visible, with zero independent approvals required. A second ruleset blocks deletion and force pushes to main. Both main rulesets have empty bypass lists.
 
 For changes to grants, vault reads, projection, workflows, or release signing, an independent reviewer should trace the affected boundary before approving. For a secret-handling change, check what the destination received and what reached the model on the next turn. For a workflow or release change, check who can trigger it, which token permissions it receives, and which commit produced the published artifact. Record the review on the pull request so readers can distinguish human approval from passing CI.
 
