@@ -19,7 +19,7 @@ from urllib.request import urlopen
 import jsonschema
 import yaml
 from testcontainers.core.container import DockerContainer
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 
 SDK = Path(__file__).resolve().parents[1]
 FIXTURE = SDK / "scripts/fixtures/onepassword"
@@ -71,8 +71,16 @@ def wait_for_tls(origin, work):
 
 
 def validate_example(item):
-    with urlopen(SPEC_URL, timeout=20) as response:
-        raw = response.read()
+    for attempt in range(3):
+        try:
+            with urlopen(SPEC_URL, timeout=20) as response:
+                raw = response.read()
+            break
+        except HTTPError as exc:
+            exc.close()
+            if exc.code not in {429, 500, 502, 503, 504} or attempt == 2:
+                raise
+            time.sleep(2 ** attempt)
     if hashlib.sha256(raw).hexdigest() != SPEC_SHA:
         raise ValueError("Unexpected 1Password OpenAPI digest")
     spec = yaml.safe_load(raw)
