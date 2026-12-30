@@ -1,4 +1,4 @@
-FROM rust:1.91-bookworm@sha256:c1e5f19e773b7878c3f7a805dd00a495e747acbdc76fb2337a4ebf0418896b33 AS kernel
+FROM rust:1.99-bookworm@sha256:e6f2cff35d0f309acf8433b4f05878ed77092602c5065cc81801177da0bb3a9c AS kernel
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY crates/ crates/
