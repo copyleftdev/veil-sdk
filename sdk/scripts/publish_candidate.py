@@ -62,7 +62,10 @@ def main():
     tag, commit = args.tag, args.commit
     if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag) or not re.fullmatch("[0-9a-f]{40}", commit):
         parser.error("expected version tag and full approved commit SHA")
-    release = api(f"releases/tags/{tag}")
+    # The REST tag endpoint can omit drafts. Resolve the draft with the release CLI,
+    # then use its database ID for both inspections.
+    release_id = int(gh("release", "view", tag, "--repo", REPO, "--json", "databaseId", "--jq", ".databaseId"))
+    release = api(f"releases/{release_id}")
     inventory = assets(release, tag)
     with tempfile.TemporaryDirectory() as temp:
         gh("release", "download", tag, "--repo", REPO, "--dir", temp)
